@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+replay_log.jsonl
+
+# Generated outputs
+output/
+outputs/
+export/
+exports/
+
+# Course assets and downloaded archive
+course-assets-v1/
+course-assets-v1.zip
