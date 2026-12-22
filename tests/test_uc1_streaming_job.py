@@ -229,9 +229,19 @@ def _core_reference(records, lateness_ms, sensitivity):
     }
 
 
-def _write_stream_input(out_dir, records, batch_size):
+def _write_stream_rows(out_dir, files, base_mtime=1700000000):
+    """Write rows into files: ``files`` is a list of row lists."""
     shutil.rmtree(out_dir, ignore_errors=True)
     os.makedirs(out_dir + "/in", exist_ok=True)
+    for idx, chunk_rows in enumerate(files):
+        path = f"{out_dir}/in/part{idx:05d}.json"
+        with open(path, "w", encoding="utf-8") as fh:
+            for row in chunk_rows:
+                fh.write(json.dumps(row) + "\n")
+        os.utime(path, (base_mtime + idx * 10, base_mtime + idx * 10))
+
+
+def _stream_rows(records):
     rows = []
     for seq, record in enumerate(records):
         if record.get("type") == "heartbeat":
@@ -248,19 +258,23 @@ def _write_stream_input(out_dir, records, batch_size):
                 "event_time": _iso_ms(event_ms),
             }
         )
-    base_mtime = 1700000000
-    for idx, offset in enumerate(range(0, len(rows), batch_size)):
-        path = f"{out_dir}/in/part{idx:05d}.json"
-        with open(path, "w", encoding="utf-8") as fh:
-            for row in rows[offset : offset + batch_size]:
-                fh.write(json.dumps(row) + "\n")
-        os.utime(path, (base_mtime + idx * 10, base_mtime + idx * 10))
+    return rows
+
+
+def _write_stream_input(out_dir, records, batch_size):
+    rows = _stream_rows(records)
+    files = [
+        rows[offset : offset + batch_size]
+        for offset in range(0, len(rows), batch_size)
+    ]
+    _write_stream_rows(out_dir, files)
 
 
 def _run_fixture_stream(spark, out_dir, lateness_ms, flush_at_ms, sensitivities):
     from pyspark.sql.functions import coalesce, col, lit
 
     collected = []
+    batches = []
     df = (
         spark.readStream.format("json")
         .schema("key STRING, payload STRING, order_key LONG, event_time TIMESTAMP")
@@ -283,8 +297,10 @@ def _run_fixture_stream(spark, out_dir, lateness_ms, flush_at_ms, sensitivities)
         timeMode="eventTime",
     )
 
-    def sink(batch_df, _epoch_id):
-        collected.extend(row.asDict() for row in batch_df.collect())
+    def sink(batch_df, batch_id):
+        rows = [row.asDict() for row in batch_df.collect()]
+        collected.extend(rows)
+        batches.append((int(batch_id), rows))
 
     query = (
         result.writeStream.format("foreachBatch")
@@ -294,7 +310,7 @@ def _run_fixture_stream(spark, out_dir, lateness_ms, flush_at_ms, sensitivities)
         .start()
     )
     query.awaitTermination()
-    return {
+    parsed = {
         "triggers": sorted(
             [
                 (row["kind"], int(row["trigger_event_ms"]))
@@ -324,23 +340,36 @@ def _run_fixture_stream(spark, out_dir, lateness_ms, flush_at_ms, sensitivities)
             if row["record_type"] == "station_health"
         ),
     }
+    return parsed, batches
 
 
 @pytest.mark.parametrize(
-    "case_name,batch_size,exact_against_core",
+    "case_name,lateness_ms,batch_size,exact_against_core",
     [
-        ("in_order", 20, True),
-        ("gapped_6s", 20, True),
-        ("reversed", 20, False),
+        (name, lateness_ms, 20, exact)
+        for name, exact in [
+            ("in_order", True),
+            ("gapped_6s", True),
+            ("duplicated", True),
+            ("jittered_5s", True),
+            ("reversed", False),
+        ]
+        for lateness_ms in (1000, 5000)
+    ],
+    ids=[
+        f"{name}-L{lateness_ms // 1000}s"
+        for name in ("in_order", "gapped_6s", "duplicated", "jittered_5s", "reversed")
+        for lateness_ms in (1000, 5000)
     ],
 )
 def test_stateful_processor_matches_core_fixtures(
-    spark, tmp_path, case_name, batch_size, exact_against_core
+    spark, tmp_path, case_name, lateness_ms, batch_size, exact_against_core
 ):
+    lateness_label = f"L={lateness_ms // 1000}s"
     expected_data = json.loads(
         (FIXTURES / "ordering_expected.json").read_text(encoding="utf-8")
     )
-    expected = expected_data["cases"][case_name]["L=1s"]
+    expected = expected_data["cases"][case_name][lateness_label]
     base_records = [
         json.loads(line)
         for line in (FIXTURES / f"ordering_{case_name}.jsonl")
@@ -348,14 +377,14 @@ def test_stateful_processor_matches_core_fixtures(
         .splitlines()
     ]
     records, flush_at = _add_drain(base_records)
-    ref = _core_reference(records, 1000, expected_data["sensitivity"])
+    ref = _core_reference(records, lateness_ms, expected_data["sensitivity"])
 
-    out_dir = tmp_path / f"fixture_{case_name}"
+    out_dir = tmp_path / f"fixture_{case_name}_{lateness_label}"
     _write_stream_input(str(out_dir), records, batch_size)
-    got = _run_fixture_stream(
+    got, _batches = _run_fixture_stream(
         spark,
         str(out_dir),
-        1000,
+        lateness_ms,
         flush_at,
         {"CI.CLC..HHZ": expected_data["sensitivity"]},
     )
@@ -382,3 +411,85 @@ def test_stateful_processor_matches_core_fixtures(
             assert sum(h[idx] for h in got["health"]) == sum(
                 h[idx] for h in ref["health"]
             )
+
+
+def test_event_time_timer_fires_on_quiet_key(spark, tmp_path):
+    """A station with no further input still advances via its event-time timer.
+
+    Batch 0 carries waveform chunks for one station key only.  Batch 1 carries
+    heartbeats only (sentinel key, no station rows) far enough to release the
+    last buffered chunk via the pending-chunk timer, still inside minute 0.
+    Batch 2 carries heartbeats only past the minute boundary: the station's
+    event-time health minute timer fires while the key is quiet and emits the
+    station_health row with all 25 chunks counted in minute 0.
+    """
+    expected_data = json.loads(
+        (FIXTURES / "ordering_expected.json").read_text(encoding="utf-8")
+    )
+    sensitivity = expected_data["sensitivity"]
+    base_records = [
+        json.loads(line)
+        for line in (FIXTURES / "ordering_in_order.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    chunks = [r for r in base_records if r.get("type") != "heartbeat"][:25]
+    max_end = max(_chunk_end_ms(r) for r in chunks)
+    minute0 = int(max_end // 60000) * 60000
+    hb_start = int(math.floor(max_end / 1000) * 1000) + 1000
+    # First heartbeat batch reaches the pending-chunk release deadline
+    # (last chunk end + allowed lateness), rounded up to the next second.
+    release_hb = int(math.ceil((max_end + 1000) / 1000) * 1000)
+    assert minute0 < release_hb + 60_000 < minute0 + 130_000
+    heartbeats_release = [
+        {"type": "heartbeat", "event_ms": t}
+        for t in range(hb_start, release_hb + 1, 1000)
+    ]
+    heartbeats_after = [
+        {"type": "heartbeat", "event_ms": t}
+        for t in range(release_hb + 1000, minute0 + 130_001, 1000)
+    ]
+    heartbeats_tail = [
+        {"type": "heartbeat", "event_ms": t}
+        for t in range(minute0 + 131_000, minute0 + 141_000, 1000)
+    ]
+
+    out_dir = tmp_path / "quiet_timer"
+    _write_stream_rows(
+        str(out_dir),
+        [
+            _stream_rows(chunks),
+            _stream_rows(heartbeats_release),
+            _stream_rows(heartbeats_after),
+            _stream_rows(heartbeats_tail),
+        ],
+    )
+    got, batches = _run_fixture_stream(
+        spark, str(out_dir), 1000, None, {"CI.CLC..HHZ": sensitivity}
+    )
+    assert [batch_id for batch_id, _ in batches[:4]] == [0, 1, 2, 3]
+    batch0_types = {row["record_type"] for row in batches[0][1]}
+    # Batch 0 saw only the station key; later batches saw only heartbeats, so
+    # any station_health row emitted there must come from an event-time timer.
+    assert "station_health" not in batch0_types
+    timer_health = [
+        row
+        for _bid, rows in batches[1:]
+        for row in rows
+        if row["record_type"] == "station_health"
+    ]
+    assert timer_health, "quiet station did not emit via event-time timer"
+    minute0_rows = [
+        row for row in timer_health if int(row["minute_event_ms"]) == minute0
+    ]
+    assert len(minute0_rows) == 1
+    assert int(minute0_rows[0]["chunks"]) == len(chunks)
+    assert int(minute0_rows[0]["duplicates"]) == 0
+    assert int(minute0_rows[0]["chunks_too_late"]) == 0
+
+    # The later health minutes also fire from timers while the station is quiet.
+    minutes = sorted(
+        int(entry[0]) for entry in got["health"] if int(entry[0]) >= minute0
+    )
+    assert minute0 in minutes
+    assert minute0 + 60_000 in minutes

@@ -50,6 +50,10 @@ from pyspark.sql import functions as F
 from pyspark.sql.streaming import StreamingQuery
 from pyspark.storagelevel import StorageLevel
 
+from seismic_pulse.streaming.trigger_publisher import (
+    DEFAULT_TRIGGER_PARTITIONS,
+    TriggerPublisher,
+)
 from seismic_pulse.streaming.uc1_stateful import (
     HEARTBEAT_KEY,
     OUTPUT_SCHEMA,
@@ -304,6 +308,9 @@ def make_foreach_batch(
     mode: str,
     output_base: str,
     rule_version: str,
+    trigger_topic: str | None = None,
+    trigger_partitions: int = DEFAULT_TRIGGER_PARTITIONS,
+    bootstrap: str = DEFAULT_BOOTSTRAP,
 ):
     """Build the foreachBatch sink routing record types to contract tables."""
     file_format = "avro" if mode == "live" else "parquet"
@@ -311,6 +318,7 @@ def make_foreach_batch(
     triggers_path = f"{base}/triggers_avro"
     health_path = f"{base}/station_health_avro"
     late_path = f"{base}/late_chunks"
+    publisher: TriggerPublisher | None = None
 
     def write_table(df: DataFrame, path: str, partition_cols: list[str]) -> None:
         # Avro uses deflate (zlib) so fastavro in the official scorer can read
@@ -325,6 +333,7 @@ def make_foreach_batch(
         )
 
     def sink(batch_df: DataFrame, batch_id: int) -> None:
+        nonlocal publisher
         batch_df = batch_df.persist(StorageLevel.MEMORY_AND_DISK)
         try:
             counts = {
@@ -338,6 +347,41 @@ def make_foreach_batch(
                     .withColumn("rule_version", F.lit(rule_version))
                     .withColumn("dt", _dt_column("trigger_event_ms"))
                 )
+                if trigger_topic:
+                    # Publish before the HDFS write: if the batch is retried
+                    # the trigger topic may see the same trigger_id twice
+                    # (UC2 deduplicates), but no trigger can be lost after the
+                    # HDFS write succeeded.
+                    on_rows = (
+                        triggers.filter(F.col("kind") == F.lit("TRIGGER_ON"))
+                        .select(
+                            "run_id",
+                            "trigger_id",
+                            "seed_id",
+                            "kind",
+                            "trigger_event_ms",
+                            "peak_ratio",
+                            "rule_version",
+                        )
+                        .orderBy("trigger_event_ms", "trigger_id")
+                        .collect()
+                    )
+                    if on_rows:
+                        if publisher is None:
+                            publisher = TriggerPublisher(
+                                bootstrap,
+                                trigger_topic,
+                                trigger_partitions,
+                                rule_version,
+                            )
+                        published = publisher.publish(
+                            row.asDict() for row in on_rows
+                        )
+                        print(
+                            f"[uc1-sink] batch={batch_id} published="
+                            f"{published} topic={trigger_topic}",
+                            flush=True,
+                        )
                 write_table(
                     triggers, triggers_path, ["rule_version", "dt"]
                 )
@@ -416,6 +460,7 @@ def run(args: argparse.Namespace) -> StreamingQuery:
                 "checkpoint": checkpoint,
                 "output_base": args.output_base,
                 "flush_at_ms": args.flush_at_ms,
+                "trigger_topic": args.trigger_topic,
                 "master": args.master,
             },
             sort_keys=True,
@@ -464,6 +509,9 @@ def run(args: argparse.Namespace) -> StreamingQuery:
             mode=args.mode,
             output_base=args.output_base,
             rule_version=rule_version,
+            trigger_topic=args.trigger_topic or None,
+            trigger_partitions=args.trigger_partitions,
+            bootstrap=args.bootstrap,
         )
         writer = (
             results.writeStream.format("foreachBatch")
@@ -540,6 +588,18 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="live only: stop the query cleanly after this many seconds",
     )
     parser.add_argument("--flush-at-ms", type=int, default=None)
+    parser.add_argument(
+        "--trigger-topic",
+        default=None,
+        help="if set, republish TRIGGER_ON rows to this Kafka topic for UC2 "
+        "(e.g. seis.uc1.triggers); disabled when omitted",
+    )
+    parser.add_argument(
+        "--trigger-partitions",
+        type=int,
+        default=DEFAULT_TRIGGER_PARTITIONS,
+        help="partitions used when creating --trigger-topic",
+    )
     parser.add_argument("--master", default="local[2]")
     parser.add_argument("--shuffle-partitions", type=int, default=4)
     parser.add_argument("--packages", default=None)

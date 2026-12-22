@@ -1,0 +1,24 @@
+{
+  "use_case": "UC2",
+  "rule_version": "v1",
+  "description": "Reference method: 15 s / 150 km trigger association with unique stations per candidate (3rd station PRELIMINARY, 4th CONFIRMED, expiry DISCARDED), greedy one-to-one catalog matching (0-30 s after origin, 150 km, score dt/30s + d/150km, ties by event_id then candidate_id), +/-60 s revision rematch and 24 h UNMATCHED deadline.",
+  "association": {
+    "window_ms": 15000,
+    "max_distance_km": 150.0,
+    "preliminary_stations": 3,
+    "confirmed_stations": 4,
+    "expire_to_discarded": true
+  },
+  "matching": {
+    "window_ms": 30000,
+    "max_distance_km": 150.0,
+    "revision_window_ms": 60000,
+    "unmatched_after_ms": 86400000,
+    "score": "dt_ms / 30000 + distance_km / 150"
+  },
+  "topics": {
+    "triggers": "seis.uc1.triggers",
+    "catalog": "seis.catalog.feed"
+  },
+  "stations_csv": "course-assets-v1/data/stations.csv"
+}
