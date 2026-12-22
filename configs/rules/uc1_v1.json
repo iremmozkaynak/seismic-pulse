@@ -1,0 +1,29 @@
+{
+  "use_case": "UC1",
+  "rule_version": "v1",
+  "description": "Reference method: event-time reordering with allowed lateness, persistent band-pass filter and recursive STA/LTA trigger detection, gap reset with 30 s warm-up, per-minute station health.",
+  "thresholds": {
+    "trigger_on_ratio": 4.0,
+    "trigger_off_ratio": 1.5,
+    "gap_reset_seconds": 1.0,
+    "warmup_seconds": 30.0
+  },
+  "dsp": {
+    "sampling_rate_hz": 100.0,
+    "sta_window_seconds": 1.0,
+    "lta_window_seconds": 30.0,
+    "bandpass_low_hz": 1.0,
+    "bandpass_high_hz": 20.0,
+    "bandpass_sections": 2
+  },
+  "reordering": {
+    "allowed_lateness_ms": 1000,
+    "experiment_lateness_ms": [1000, 5000],
+    "chunk_seconds": 2,
+    "heartbeat_interval_ms": 1000
+  },
+  "health": {
+    "minute_ms": 60000
+  },
+  "stations_csv": "course-assets-v1/data/stations.csv"
+}

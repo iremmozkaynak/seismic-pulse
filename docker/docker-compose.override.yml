@@ -1,0 +1,11 @@
+# Local overrides for running the Spark drivers on the WSL host.
+# Exposes the HDFS DataNode transfer port so hdfs://namenode:8020 writes work
+# from the host (NameNode advertises the DataNode as "datanode:9866").
+services:
+  datanode:
+    ports:
+      - "${HDFS_DATANODE_PORT:-9866}:9866"
+      - "${HDFS_DATANODE_HTTP_PORT:-9864}:9864"
+  metastore:
+    ports:
+      - "${HIVE_METASTORE_PORT:-9083}:9083"

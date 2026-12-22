@@ -28,6 +28,9 @@ outputs/
 export/
 exports/
 
+# Spark streaming checkpoints
+checkpoints/
+
 # Course assets and downloaded archive
 course-assets-v1/
 course-assets-v1.zip
