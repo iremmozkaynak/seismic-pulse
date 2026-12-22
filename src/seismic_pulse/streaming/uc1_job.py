@@ -313,11 +313,14 @@ def make_foreach_batch(
     late_path = f"{base}/late_chunks"
 
     def write_table(df: DataFrame, path: str, partition_cols: list[str]) -> None:
+        # Avro uses deflate (zlib) so fastavro in the official scorer can read
+        # the files without the optional cramjam snappy dependency.
+        compression = "deflate" if file_format == "avro" else "snappy"
         (
             df.write.mode("append")
             .format(file_format)
             .partitionBy(*partition_cols)
-            .option("compression", "snappy")
+            .option("compression", compression)
             .save(path)
         )
 
