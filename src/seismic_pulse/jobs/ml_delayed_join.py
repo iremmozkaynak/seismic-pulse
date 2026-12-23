@@ -386,11 +386,46 @@ def run(args: argparse.Namespace) -> dict:
 
         ended_wall = utc_now()
         if not args.no_provenance:
+            model_pairs = (
+                predictions.select("model_name", "model_version")
+                .distinct()
+                .orderBy("model_name", "model_version")
+                .collect()
+            )
+            model_versions = ",".join(
+                f"{r['model_name']}:{r['model_version']}" for r in model_pairs
+            )
+            feature_by_pair: dict[tuple[str, str], str] = {}
+            for model_file in sorted(
+                (_REPO_ROOT / "configs" / "models").glob("*.json")
+            ):
+                try:
+                    model_doc = json.loads(model_file.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                if all(
+                    k in model_doc
+                    for k in ("model_name", "model_version", "feature_version")
+                ):
+                    feature_by_pair[
+                        (str(model_doc["model_name"]), str(model_doc["model_version"]))
+                    ] = str(model_doc["feature_version"])
+            feature_versions = ",".join(
+                sorted(
+                    {
+                        feature_by_pair.get(
+                            (str(r["model_name"]), str(r["model_version"])),
+                            "uc3_v1" if r["model_name"] == UC3_MODEL_NAME else "uc4_v1",
+                        )
+                        for r in model_pairs
+                    }
+                )
+            )
             row = build_experiment_run(
                 run_id=args.run_id,
-                run_kind="bounded",
-                feature_version="uc3_v1,uc4_v1",
-                model_versions="forecast_m3_7d:v1,eew_magnitude:v1",
+                run_kind="ml_join",
+                feature_version=feature_versions or None,
+                model_versions=model_versions or None,
                 source_offsets={
                     "predictions": run_ids,
                     "catalog": args.catalog,
