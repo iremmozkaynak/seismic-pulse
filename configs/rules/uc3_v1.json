@@ -1,0 +1,27 @@
+{
+  "use_case": "UC3",
+  "rule_version": "v1",
+  "feature_version": "uc3_v1",
+  "description": "Regional profiles every 6 hours: latest-version catalog map per event, point-in-time features for all 140 half-degree cells counted by origin_time, reference logistic model forecast_m3_7d with the long-term base-rate forecast beside it, mature 7-day labels at label_cutoff = t + 14 days and 2019-07-04 live warm-up boundary.",
+  "windows": {
+    "slot_interval_ms": 21600000,
+    "feature_day_ms": 86400000,
+    "feature_window_7d_ms": 604800000,
+    "feature_window_30d_ms": 2592000000,
+    "label_horizon_ms": 604800000,
+    "label_maturity_ms": 1209600000,
+    "hours_since_m3_cap": 8760.0,
+    "m15_threshold": 1.5,
+    "m3_threshold": 3.0
+  },
+  "model": {
+    "model_name": "forecast_m3_7d",
+    "model_version": "v1",
+    "model_path": "configs/models/forecast_m3_7d_v1.json"
+  },
+  "warmup_until": "2019-07-04T00:00:00Z",
+  "regions_geojson": "course-assets-v1/data/regions.geojson",
+  "topics": {
+    "catalog": "seis.catalog.feed"
+  }
+}

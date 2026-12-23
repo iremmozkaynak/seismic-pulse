@@ -2,6 +2,13 @@
 # Exposes the HDFS DataNode transfer port so hdfs://namenode:8020 writes work
 # from the host (NameNode advertises the DataNode as "datanode:9866").
 services:
+  # The base compose sets ENSURE_NAMENODE_DIR=/tmp/hadoop-root/dfs/name, but
+  # the Hadoop image runs as user "hadoop" and stores its name dir under
+  # /tmp/hadoop-hadoop/dfs/name.  With the wrong path the image entrypoint runs
+  # `hdfs namenode -format -force` on every container start and wipes HDFS.
+  namenode:
+    environment:
+      ENSURE_NAMENODE_DIR: /tmp/hadoop-hadoop/dfs/name
   datanode:
     ports:
       - "${HDFS_DATANODE_PORT:-9866}:9866"
