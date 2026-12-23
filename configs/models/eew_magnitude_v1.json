@@ -1,0 +1,72 @@
+{
+  "model_name": "eew_magnitude",
+  "model_version": "v1",
+  "type": "linear",
+  "feature_version": "uc4_v1",
+  "features": [
+    "mean_log_pd",
+    "mean_tau_c",
+    "mean_log_dist"
+  ],
+  "coefficients": {
+    "intercept": 5.087425415382867,
+    "mean_log_pd": 0.5876002901068099,
+    "mean_tau_c": 0.08171641972987889,
+    "mean_log_dist": 0.8458700735744803
+  },
+  "alert_threshold": 4.0,
+  "target": "catalog magnitude",
+  "trained_at_ms": 1798030843741,
+  "train_window": {
+    "start_year": 2010,
+    "end_year": 2018,
+    "rows": 440
+  },
+  "validation_window": {
+    "start_year": 2018,
+    "end_year": 2019,
+    "rows": 32
+  },
+  "training": {
+    "engine": "spark.ml.regression.LinearRegression",
+    "reg_param": 0.0,
+    "max_iter": 100,
+    "run_id": "uc4-train-v1-a",
+    "lateness_ms": 1000,
+    "feature_version": "uc4_v1"
+  },
+  "metrics": {
+    "train_2010_2017": {
+      "rows": 440,
+      "mae": 0.21601603762588656,
+      "median_abs_error": 0.16659822427183135,
+      "rmse": 0.27567766253574977,
+      "alerts": 1,
+      "hits": 1,
+      "misses": 11,
+      "false_alarms": 0,
+      "true_negatives": 428,
+      "mean_prediction": 2.9491818181818186,
+      "mean_magnitude": 2.9491818181818177,
+      "mean_error_magnitude_minus_prediction": -5.752973854875811e-16,
+      "mae_magnitude_ge_5": null,
+      "alert_threshold": 4.0
+    },
+    "validation_2018": {
+      "rows": 32,
+      "mae": 0.22946943552036458,
+      "median_abs_error": 0.19874429932016557,
+      "rmse": 0.27733295217970294,
+      "alerts": 0,
+      "hits": 0,
+      "misses": 1,
+      "false_alarms": 0,
+      "true_negatives": 31,
+      "mean_prediction": 2.9457756901210597,
+      "mean_magnitude": 2.95375,
+      "mean_error_magnitude_minus_prediction": 0.007974309878940655,
+      "mae_magnitude_ge_5": null,
+      "alert_threshold": 4.0
+    }
+  }
+}

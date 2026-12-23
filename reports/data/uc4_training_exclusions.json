@@ -1,0 +1,385 @@
+{
+  "run_id": "uc4-train-v1-a",
+  "index_rows": 8092,
+  "events": 492,
+  "status_counts": {
+    "ok": 7962,
+    "gap": 5,
+    "unreadable": 10,
+    "no_file": 115
+  },
+  "unavailable_station_year_rows_skipped": 0,
+  "feature_rows": 472,
+  "excluded_events": 20,
+  "excluded_by_reason": {
+    "incomplete_3s_window": 8,
+    "no_matching_preliminary_candidate": 8,
+    "fewer_than_3_usable_stations": 3,
+    "no_preliminary_candidate": 1
+  },
+  "excluded_event_details": [
+    {
+      "event_id": "10528013",
+      "year": 2010,
+      "magnitude": 3.53,
+      "origin_ms": 1263547698960,
+      "reason": "incomplete_3s_window",
+      "stations_ok": 14,
+      "stations_excluded": [],
+      "candidate_id": "d824ed1bffed8834ff266590fdcf6233bf6d1fc783ca39d1a6aa35a2327c9bba",
+      "station": "CI.SLA..HHZ",
+      "trigger_event_ms": 1263547715567
+    },
+    {
+      "event_id": "10542597",
+      "year": 2010,
+      "magnitude": 2.6,
+      "origin_ms": 1266192655310,
+      "reason": "no_matching_preliminary_candidate",
+      "stations_ok": 9,
+      "stations_excluded": [],
+      "triggers": 10,
+      "preliminary": [
+        {
+          "candidate_id": "d4f5ddd1214f4f431c9acf859181d142ca3dce47bf99c4ec6c0f3f7a776d05b9",
+          "first_trigger_event_ms": 1266192654475,
+          "stations": [
+            "CI.JRC2..HHZ",
+            "CI.CLC..HHZ",
+            "CI.TEH..HHZ"
+          ]
+        }
+      ]
+    },
+    {
+      "event_id": "10545077",
+      "year": 2010,
+      "magnitude": 2.74,
+      "origin_ms": 1266617486750,
+      "reason": "no_matching_preliminary_candidate",
+      "stations_ok": 8,
+      "stations_excluded": [],
+      "triggers": 11,
+      "preliminary": [
+        {
+          "candidate_id": "0251880d16abbb671a67cf3214f110f4bfdcc75c63d9902bfcea19ace5b7e787",
+          "first_trigger_event_ms": 1266617486455,
+          "stations": [
+            "CI.SPG2..HHZ",
+            "CI.JRC2..HHZ",
+            "CI.CLC..HHZ"
+          ]
+        }
+      ]
+    },
+    {
+      "event_id": "14595164",
+      "year": 2010,
+      "magnitude": 3.11,
+      "origin_ms": 1267278998760,
+      "reason": "incomplete_3s_window",
+      "stations_ok": 15,
+      "stations_excluded": [],
+      "candidate_id": "aa91d3a36be820b0471127b2610b28220e613b678a006ac965dd9e89f269ab6e",
+      "station": "CI.SLA..HHZ",
+      "trigger_event_ms": 1267279017657
+    },
+    {
+      "event_id": "14886020",
+      "year": 2010,
+      "magnitude": 3.74,
+      "origin_ms": 1290657675650,
+      "reason": "incomplete_3s_window",
+      "stations_ok": 15,
+      "stations_excluded": [],
+      "candidate_id": "5693af3fdb9e4efb13a73ee5343b95fb2135a400542dbe71cdc76ef2e78c5fde",
+      "station": "CI.SLA..HHZ",
+      "trigger_event_ms": 1290657691707
+    },
+    {
+      "event_id": "14889484",
+      "year": 2010,
+      "magnitude": 3.28,
+      "origin_ms": 1291236790450,
+      "reason": "incomplete_3s_window",
+      "stations_ok": 10,
+      "stations_excluded": [],
+      "candidate_id": "055b6be2eab00fdd1e663a62abd9d8d8e64b4235fdf2e1f3b356f63636921e0b",
+      "station": "CI.LRL..HHZ",
+      "trigger_event_ms": 1291236806958
+    },
+    {
+      "event_id": "14889492",
+      "year": 2010,
+      "magnitude": 3.03,
+      "origin_ms": 1291236816980,
+      "reason": "no_matching_preliminary_candidate",
+      "stations_ok": 10,
+      "stations_excluded": [],
+      "triggers": 15,
+      "preliminary": [
+        {
+          "candidate_id": "704c67ff6a29ddfb3bdca85525daa976e2205d5fd3f9f3fef14b5a0d3861426e",
+          "first_trigger_event_ms": 1291236792978,
+          "stations": [
+            "CI.JRC2..HHZ",
+            "CI.CLC..HHZ",
+            "CI.MPM..HHZ"
+          ]
+        },
+        {
+          "candidate_id": "112f24d53ae9579b95576c7b3f8a6be7f924d1f377050007556c723900f52856",
+          "first_trigger_event_ms": 1291236810728,
+          "stations": [
+            "CI.WBS..HHZ",
+            "CI.JRC2..HHZ",
+            "CI.TEH..HHZ"
+          ]
+        }
+      ]
+    },
+    {
+      "event_id": "25277759",
+      "year": 2010,
+      "magnitude": 2.53,
+      "origin_ms": 1263543856010,
+      "reason": "fewer_than_3_usable_stations",
+      "stations_ok": 2,
+      "stations_excluded": []
+    },
+    {
+      "event_id": "25301759",
+      "year": 2010,
+      "magnitude": 2.5,
+      "origin_ms": 1263543923100,
+      "reason": "fewer_than_3_usable_stations",
+      "stations_ok": 1,
+      "stations_excluded": []
+    },
+    {
+      "event_id": "28213759",
+      "year": 2010,
+      "magnitude": 2.6,
+      "origin_ms": 1267338641170,
+      "reason": "no_matching_preliminary_candidate",
+      "stations_ok": 3,
+      "stations_excluded": [],
+      "triggers": 4,
+      "preliminary": [
+        {
+          "candidate_id": "648f9277bf8ebc3be1a78eddae18809657fc1c5d88e72308b63f8b727f47ff82",
+          "first_trigger_event_ms": 1267338617769,
+          "stations": [
+            "CI.CLC..HHZ",
+            "CI.JRC2..HHZ",
+            "CI.WBS..HHZ"
+          ]
+        }
+      ]
+    },
+    {
+      "event_id": "36998159",
+      "year": 2011,
+      "magnitude": 3.54,
+      "origin_ms": 1304496669650,
+      "reason": "incomplete_3s_window",
+      "stations_ok": 10,
+      "stations_excluded": [],
+      "candidate_id": "2cd48973246b77cac9a71e543d5163022c4b8b6bbea026cd7a1ee7ff561bfe37",
+      "station": "CI.JRC2..HHZ",
+      "trigger_event_ms": 1304496684428
+    },
+    {
+      "event_id": "15118777",
+      "year": 2012,
+      "magnitude": 2.67,
+      "origin_ms": 1330967882790,
+      "reason": "no_preliminary_candidate",
+      "stations_ok": 4,
+      "stations_excluded": [],
+      "triggers": 1
+    },
+    {
+      "event_id": "15472225",
+      "year": 2014,
+      "magnitude": 3.01,
+      "origin_ms": 1393973463070,
+      "reason": "no_matching_preliminary_candidate",
+      "stations_ok": 9,
+      "stations_excluded": [],
+      "triggers": 10,
+      "preliminary": [
+        {
+          "candidate_id": "a0a5a786114b67b447c39ba311beeaf950a85cc5989c787628dfb536809561c5",
+          "first_trigger_event_ms": 1393973462308,
+          "stations": [
+            "CI.SLA..HHZ",
+            "CI.MPM..HHZ",
+            "CI.CLC..HHZ"
+          ]
+        }
+      ]
+    },
+    {
+      "event_id": "37217960",
+      "year": 2014,
+      "magnitude": 2.54,
+      "origin_ms": 1398648202470,
+      "reason": "incomplete_3s_window",
+      "stations_ok": 17,
+      "stations_excluded": [],
+      "candidate_id": "64b878d6d0754c2e6f81cd1c98baa7e8407972a8b5eee4774d71036a0a392663",
+      "station": "CI.CLC..HHZ",
+      "trigger_event_ms": 1398648218668
+    },
+    {
+      "event_id": "37238128",
+      "year": 2014,
+      "magnitude": 3.03,
+      "origin_ms": 1404205483120,
+      "reason": "incomplete_3s_window",
+      "stations_ok": 18,
+      "stations_excluded": [],
+      "candidate_id": "7253b1a468035faeb4d4f14798d8a3ed37487d75ba46e53e70ad47266b434f65",
+      "station": "CI.WHF..HHZ",
+      "trigger_event_ms": 1404205500438
+    },
+    {
+      "event_id": "37345248",
+      "year": 2015,
+      "magnitude": 2.58,
+      "origin_ms": 1426963099350,
+      "reason": "fewer_than_3_usable_stations",
+      "stations_ok": 0,
+      "stations_excluded": [
+        {
+          "seed_id": "CI.CGO..HHZ",
+          "status": "unreadable"
+        },
+        {
+          "seed_id": "CI.CWC..HHZ",
+          "status": "unreadable"
+        },
+        {
+          "seed_id": "CI.WCS2..HHZ",
+          "status": "unreadable"
+        },
+        {
+          "seed_id": "CI.MPM..HHZ",
+          "status": "unreadable"
+        },
+        {
+          "seed_id": "CI.JRC2..HHZ",
+          "status": "unreadable"
+        },
+        {
+          "seed_id": "CI.WRC2..HHZ",
+          "status": "unreadable"
+        },
+        {
+          "seed_id": "CI.TOW2..HHZ",
+          "status": "unreadable"
+        },
+        {
+          "seed_id": "CI.CLC..HHZ",
+          "status": "unreadable"
+        },
+        {
+          "seed_id": "CI.SLA..HHZ",
+          "status": "unreadable"
+        },
+        {
+          "seed_id": "CI.SRT..HHZ",
+          "status": "unreadable"
+        }
+      ]
+    },
+    {
+      "event_id": "37136796",
+      "year": 2016,
+      "magnitude": 2.66,
+      "origin_ms": 1456004565520,
+      "reason": "no_matching_preliminary_candidate",
+      "stations_ok": 4,
+      "stations_excluded": [],
+      "triggers": 4,
+      "preliminary": [
+        {
+          "candidate_id": "978af23a26e653668d51f76cb75349190ea860c6c1295f7dcbb38e83f425e131",
+          "first_trigger_event_ms": 1456004554838,
+          "stations": [
+            "CI.MPM..HHZ",
+            "CI.WCS2..HHZ",
+            "CI.WRC2..HHZ"
+          ]
+        }
+      ]
+    },
+    {
+      "event_id": "37137916",
+      "year": 2016,
+      "magnitude": 2.55,
+      "origin_ms": 1458277102890,
+      "reason": "no_matching_preliminary_candidate",
+      "stations_ok": 3,
+      "stations_excluded": [],
+      "triggers": 4,
+      "preliminary": [
+        {
+          "candidate_id": "4f9b2a10862d3aaa6fe7ff9e4ae4e3983d239544d42705cca40cc39f172c37fc",
+          "first_trigger_event_ms": 1458277088438,
+          "stations": [
+            "CI.TEH..HHZ",
+            "CI.ISA..HHZ",
+            "CI.CCA..HHZ"
+          ]
+        }
+      ]
+    },
+    {
+      "event_id": "37520472",
+      "year": 2016,
+      "magnitude": 2.87,
+      "origin_ms": 1454620119310,
+      "reason": "incomplete_3s_window",
+      "stations_ok": 27,
+      "stations_excluded": [],
+      "candidate_id": "3ea22d0b65cb45c2072317c6727387601e0ca0932b6bfc36f73a00d3fd6666cc",
+      "station": "CI.WRC2..HHZ",
+      "trigger_event_ms": 1454620138418
+    },
+    {
+      "event_id": "37535048",
+      "year": 2016,
+      "magnitude": 2.72,
+      "origin_ms": 1457817387010,
+      "reason": "no_matching_preliminary_candidate",
+      "stations_ok": 14,
+      "stations_excluded": [],
+      "triggers": 18,
+      "preliminary": [
+        {
+          "candidate_id": "d18112f3eea8bb01c997fac8ca01a082628cefd0793e8578a0ca3fcc032bba2d",
+          "first_trigger_event_ms": 1457817366758,
+          "stations": [
+            "CI.WHF..HHZ",
+            "CI.WOR..HHZ",
+            "CI.WCS2..HHZ"
+          ]
+        },
+        {
+          "candidate_id": "7ab07c8bd3e4597272eaa6daf8b5d44342abea43f44b1712e9624c6fa3c8b8f1",
+          "first_trigger_event_ms": 1457817381948,
+          "stations": [
+            "CI.CCC..HHZ",
+            "CI.DTP..HHZ",
+            "CI.TEH..HHZ"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded_station_status_counts": {
+    "unreadable": 10
+  }
+}
