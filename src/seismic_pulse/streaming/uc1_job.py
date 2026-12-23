@@ -50,6 +50,11 @@ from pyspark.sql import functions as F
 from pyspark.sql.streaming import StreamingQuery
 from pyspark.storagelevel import StorageLevel
 
+from seismic_pulse.provenance import (
+    append_experiment_run,
+    build_experiment_run,
+    utc_now,
+)
 from seismic_pulse.streaming.trigger_publisher import (
     DEFAULT_TRIGGER_PARTITIONS,
     TriggerPublisher,
@@ -525,6 +530,7 @@ def run(args: argparse.Namespace) -> StreamingQuery:
             writer = writer.trigger(processingTime=args.trigger_interval)
 
         started = time.time()
+        started_wall = utc_now()
         query = writer.start()
         print(
             f"[uc1-job] started query id={query.id} run_id={run_id} "
@@ -542,12 +548,32 @@ def run(args: argparse.Namespace) -> StreamingQuery:
                 )
                 query.stop()
         query.awaitTermination()
+        ended_wall = utc_now()
         print(
             f"[uc1-job] finished run_id={run_id} "
             f"elapsed_s={time.time() - started:.1f} "
             f"status={query.status}",
             flush=True,
         )
+        if not args.no_provenance:
+            row = build_experiment_run(
+                run_id=run_id,
+                run_kind=args.mode,
+                rule_version=rule_version,
+                source_offsets={
+                    "start": starting_offsets,
+                    "end": ending_offsets if ending_offsets is not None else "live",
+                    "topic": args.topic,
+                },
+                replay_speed=args.replay_speed,
+                replay_offset_ms=args.replay_offset_ms,
+                reorder_lateness_ms=lateness_ms,
+                start_time=started_wall,
+                end_time=ended_wall,
+                code_commit=args.code_commit,
+            )
+            append_experiment_run(spark, args.output_base, row)
+            print(f"[uc1-job] provenance row written for {run_id}", flush=True)
         return query
     finally:
         if query is not None and query.isActive:
@@ -600,6 +626,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=DEFAULT_TRIGGER_PARTITIONS,
         help="partitions used when creating --trigger-topic",
     )
+    parser.add_argument("--replay-speed", default=None)
+    parser.add_argument("--replay-offset-ms", type=int, default=None)
+    parser.add_argument("--no-provenance", action="store_true")
+    parser.add_argument("--code-commit", default=None)
     parser.add_argument("--master", default="local[2]")
     parser.add_argument("--shuffle-partitions", type=int, default=4)
     parser.add_argument("--packages", default=None)
