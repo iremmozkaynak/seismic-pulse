@@ -1,0 +1,14 @@
+{
+  "use_case": "UC4",
+  "rule_version": "v1",
+  "description": "Reference method: on every PRELIMINARY candidate, once the 3 s P-wave window of the 3rd station (trigger order) is complete, average log10(Pd) and tau_c over the first three stations and mean_log_dist from the first station to stations 2 and 3; score with the shared linear model eew_magnitude and alert when Mhat >= 4.0.",
+  "feature_version": "uc4_v1",
+  "model_path": "configs/models/eew_magnitude_v1.json",
+  "window_ms": 3000,
+  "alert_threshold": 4.0,
+  "reordering": {
+    "allowed_lateness_ms": 1000,
+    "experiment_lateness_ms": [1000, 5000]
+  },
+  "stations_csv": "course-assets-v1/data/stations.csv"
+}
