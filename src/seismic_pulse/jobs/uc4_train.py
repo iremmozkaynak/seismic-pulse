@@ -79,6 +79,7 @@ TRAINING_ROW_COLUMNS = [
     "mean_log_pd",
     "mean_tau_c",
     "mean_log_dist",
+    "max_log_pd",
     "n_stations_ok",
     "n_stations_excluded",
 ]
@@ -101,6 +102,9 @@ def extract_event(payload: dict[str, Any]) -> dict[str, Any]:
     sensitivities: dict[str, float] = payload["sensitivities"]
     data_root = Path(payload["data_root"])
     lateness_ms = int(payload.get("lateness_ms", 1000))
+    trigger_on_ratio = float(payload.get("trigger_on_ratio", 4.0))
+    trigger_off_ratio = float(payload.get("trigger_off_ratio", 1.5))
+    feature_version = str(payload.get("feature_version", FEATURE_VERSION))
 
     mag = float(rows[0]["magnitude"])
     origin_ms = int(rows[0]["origin_ms"])
@@ -160,7 +164,11 @@ def extract_event(payload: dict[str, Any]) -> dict[str, Any]:
         return excluded("fewer_than_3_readable_stations")
 
     # --- UC1 bounded replay: chunks in global start-event order, then flush.
-    processor = Uc1Processor(lateness_ms=lateness_ms)
+    processor = Uc1Processor(
+        lateness_ms=lateness_ms,
+        trigger_on_ratio=trigger_on_ratio,
+        trigger_off_ratio=trigger_off_ratio,
+    )
     states: dict[str, Any] = {}
     all_chunks: list[tuple[int, str, dict[str, Any]]] = []
     for seed_id, chunks in chunks_by_station.items():
@@ -305,6 +313,13 @@ def extract_event(payload: dict[str, Any]) -> dict[str, Any]:
             {"candidate_id": candidate["candidate_id"], "stations": station_sequence},
         )
 
+    max_log_pd = None
+    if feature_version == "uc4_v2":
+        from seismic_pulse.ml.v2_features import uc4_v2_extra_features
+
+        extra = uc4_v2_extra_features(features)
+        if extra:
+            max_log_pd = float(extra["max_log_pd"])
     row = {
         "entity_id": event_id,
         "event_ms": int(candidate["first_trigger_event_ms"]),
@@ -318,6 +333,7 @@ def extract_event(payload: dict[str, Any]) -> dict[str, Any]:
         "mean_log_pd": float(features["mean_log_pd"]),
         "mean_tau_c": float(features["mean_tau_c"]),
         "mean_log_dist": float(features["mean_log_dist"]),
+        "max_log_pd": max_log_pd,
         "n_stations_ok": len(chunks_by_station),
         "n_stations_excluded": len(excluded_stations),
     }
@@ -333,6 +349,7 @@ def extract_event(payload: dict[str, Any]) -> dict[str, Any]:
             "log_pd": [features["log_pd_1"], features["log_pd_2"], features["log_pd_3"]],
             "tau_c": [features["tau_c_1"], features["tau_c_2"], features["tau_c_3"]],
             "distances_km": [features["dist_12_km"], features["dist_13_km"]],
+            "max_log_pd": max_log_pd,
         },
     }
 
@@ -497,9 +514,19 @@ def split_for_year(year: int, args: argparse.Namespace) -> str | None:
 
 
 def run(args: argparse.Namespace) -> None:
+    from seismic_pulse.ml.v2_features import (
+        UC4_V2_DEFAULTS,
+        UC4_V2_MODEL_FEATURES,
+    )
+
     started_wall = utc_now()
     started_ts = time.time()
     data_dir = Path(args.data_dir)
+    feature_version = str(args.feature_version)
+    if feature_version == "uc4_v2":
+        model_features = list(UC4_V2_MODEL_FEATURES)
+    else:
+        model_features = list(UC4_MODEL_FEATURES)
     rows, by_event = load_training_events(data_dir)
 
     stations: dict[str, tuple[float, float]] = {}
@@ -526,6 +553,10 @@ def run(args: argparse.Namespace) -> None:
                 "index_rows": len(rows),
                 "status_counts": dict(status_counts),
                 "workers": args.workers,
+                "feature_version": feature_version,
+                "model_features": model_features,
+                "trigger_on_ratio": float(args.trigger_on_ratio),
+                "trigger_off_ratio": float(args.trigger_off_ratio),
             },
             sort_keys=True,
         ),
@@ -554,6 +585,9 @@ def run(args: argparse.Namespace) -> None:
                 "sensitivities": sensitivities,
                 "data_root": str(data_dir),
                 "lateness_ms": int(args.lateness_ms),
+                "trigger_on_ratio": float(args.trigger_on_ratio),
+                "trigger_off_ratio": float(args.trigger_off_ratio),
+                "feature_version": feature_version,
             }
         )
     if args.events_limit:
@@ -685,6 +719,7 @@ def run(args: argparse.Namespace) -> None:
                 StructField("mean_log_pd", DoubleType(), False),
                 StructField("mean_tau_c", DoubleType(), False),
                 StructField("mean_log_dist", DoubleType(), False),
+                StructField("max_log_pd", DoubleType(), True),
                 StructField("n_stations_ok", IntegerType(), False),
                 StructField("n_stations_excluded", IntegerType(), False),
                 StructField("model_name", StringType(), False),
@@ -702,7 +737,7 @@ def run(args: argparse.Namespace) -> None:
                     {
                         **row,
                         "model_name": MODEL_NAME,
-                        "feature_version": FEATURE_VERSION,
+                        "feature_version": feature_version,
                         "split": split_name,
                     }
                 )
@@ -711,7 +746,7 @@ def run(args: argparse.Namespace) -> None:
         for split_name in ("train", "validation"):
             partition_uri = (
                 f"{training_table}/model_name={MODEL_NAME}"
-                f"/feature_version={FEATURE_VERSION}/split={split_name}"
+                f"/feature_version={feature_version}/split={split_name}"
             )
             if args.output_base.rstrip("/").startswith("hdfs://"):
                 delete_hdfs_path(spark, partition_uri)
@@ -724,21 +759,21 @@ def run(args: argparse.Namespace) -> None:
 
         base = (
             f"{training_table}/model_name={MODEL_NAME}"
-            f"/feature_version={FEATURE_VERSION}"
+            f"/feature_version={feature_version}"
         )
         train_df = spark.read.parquet(f"{base}/split=train")
         validation_df = spark.read.parquet(f"{base}/split=validation")
-        for column in UC4_MODEL_FEATURES:
+        for column in model_features:
             train_df = train_df.withColumn(column, F.col(column).cast("double"))
             validation_df = validation_df.withColumn(
                 column, F.col(column).cast("double")
             )
         train_df = train_df.withColumn("label_magnitude", F.col("magnitude").cast("double"))
         assembler = VectorAssembler(
-            inputCols=list(UC4_MODEL_FEATURES), outputCol="features_vec"
+            inputCols=list(model_features), outputCol="features_vec"
         )
         train_vec = assembler.transform(
-            train_df.select("label_magnitude", *UC4_MODEL_FEATURES)
+            train_df.select("label_magnitude", *model_features)
         )
         lr = LinearRegression(
             featuresCol="features_vec",
@@ -761,7 +796,7 @@ def run(args: argparse.Namespace) -> None:
         weights = [float(v) for v in lr_model.coefficients.toArray().tolist()]
         intercept = float(lr_model.intercept)
         coefficients: dict[str, float] = {"intercept": intercept}
-        for name, weight in zip(UC4_MODEL_FEATURES, weights):
+        for name, weight in zip(model_features, weights):
             coefficients[name] = weight
 
         now_ms = int(time.time() * 1000)
@@ -769,8 +804,8 @@ def run(args: argparse.Namespace) -> None:
             "model_name": MODEL_NAME,
             "model_version": args.model_version,
             "type": "linear",
-            "feature_version": FEATURE_VERSION,
-            "features": list(UC4_MODEL_FEATURES),
+            "feature_version": feature_version,
+            "features": list(model_features),
             "coefficients": coefficients,
             "alert_threshold": ALERT_THRESHOLD,
             "target": "catalog magnitude",
@@ -791,9 +826,18 @@ def run(args: argparse.Namespace) -> None:
                 "max_iter": int(args.max_iter),
                 "run_id": args.run_id,
                 "lateness_ms": int(args.lateness_ms),
-                "feature_version": FEATURE_VERSION,
+                "feature_version": feature_version,
+                "trigger_on_ratio": float(args.trigger_on_ratio),
+                "trigger_off_ratio": float(args.trigger_off_ratio),
             },
         }
+        if feature_version == "uc4_v2":
+            model["defaults"] = dict(UC4_V2_DEFAULTS)
+            model["v2_changes"] = {
+                "detector_rule": "STA/LTA TRIGGER_ON ratio 4.0 -> 3.5",
+                "new_feature": "max_log_pd",
+                "default": dict(UC4_V2_DEFAULTS),
+            }
         train_metrics = evaluate_split(model, train_rows, ALERT_THRESHOLD)
         validation_metrics = evaluate_split(model, validation_rows, ALERT_THRESHOLD)
         model["metrics"] = {
@@ -831,8 +875,8 @@ def run(args: argparse.Namespace) -> None:
                 "model_name": MODEL_NAME,
                 "model_version": args.model_version,
                 "type": "linear",
-                "feature_version": FEATURE_VERSION,
-                "features": list(UC4_MODEL_FEATURES),
+                "feature_version": feature_version,
+                "features": list(model_features),
                 "coefficients": coefficients,
                 "model_path": hdfs_model_path,
                 "run_id": args.run_id,
@@ -859,8 +903,8 @@ def run(args: argparse.Namespace) -> None:
         run_row = build_experiment_run(
             run_id=args.run_id,
             run_kind="train",
-            rule_version="v1",
-            feature_version=FEATURE_VERSION,
+            rule_version="v2" if feature_version == "uc4_v2" else "v1",
+            feature_version=feature_version,
             model_versions=f"{MODEL_NAME}:{args.model_version}",
             source_offsets={
                 "training_windows": {
@@ -907,6 +951,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output-base", default=DEFAULT_OUTPUT_BASE)
     parser.add_argument("--model-dir", default=DEFAULT_MODEL_DIR)
     parser.add_argument("--model-version", default="v1")
+    parser.add_argument("--feature-version", default=FEATURE_VERSION)
+    parser.add_argument("--trigger-on-ratio", type=float, default=4.0)
+    parser.add_argument("--trigger-off-ratio", type=float, default=1.5)
     parser.add_argument("--exclusions-out", default=DEFAULT_EXCLUSIONS)
     parser.add_argument("--diagnostics-out", default="reports/data/uc4_training_rows.json")
     parser.add_argument("--train-start-year", type=int, default=2010)

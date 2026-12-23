@@ -65,6 +65,7 @@ from seismic_pulse.core.uc1_triggers import ChannelState, Uc1Output, Uc1Processo
 from seismic_pulse.core.uc2_engine import Uc2Engine
 from seismic_pulse.core.uc4_features import candidate_features, window_counts
 from seismic_pulse.ml.model import score_model
+from seismic_pulse.ml.v2_features import uc4_v2_extra_features
 
 GLOBAL_KEY = "__uc4_global__"
 STATE_CHUNK_CHARS = 1_048_576
@@ -95,6 +96,10 @@ BUFFER_RETENTION_MS = 30_000
 # A pending 3 s window that did not complete within this event-time span is
 # abandoned (data gap); the candidate never gets a prediction row.
 PENDING_EXPIRY_MS = 300_000
+# Sentinel for the new v2 prediction field in the non-nullable unified output;
+# the sink turns it back into NULL, so v1 rows keep the field NULL (its
+# default in the Avro/Parquet schema) while v2 rows carry the value.
+UNSET_MAX_LOG_PD = 1.0e308
 SEEN_STARTS_PRUNE_THRESHOLD = 4096
 SEEN_STARTS_RETENTION_MS = 3_600_000
 
@@ -135,6 +140,7 @@ OUTPUT_SCHEMA = StructType(
         _field("third_chunk_arrival_wall_ms", LongType()),
         _field("ready_wall_ms", LongType()),
         _field("emitted_wall_ms", LongType()),
+        _field("max_log_pd", DoubleType()),
     ]
 )
 
@@ -162,6 +168,7 @@ def _empty_row(record_type: str) -> dict[str, Any]:
     }
     for column in FEATURE_COLUMNS:
         row[column] = 0.0
+    row["max_log_pd"] = UNSET_MAX_LOG_PD
     return row
 
 
@@ -176,6 +183,8 @@ class Uc4StatefulProcessor(StatefulProcessor):
         stations: dict[str, tuple[float, float]],
         model: dict[str, Any],
         lateness_ms: int = 1000,
+        trigger_on_ratio: float = 4.0,
+        trigger_off_ratio: float = 1.5,
         alert_threshold: float = 4.0,
         use_kafka_timestamp: bool = False,
         state_chunk_chars: int = STATE_CHUNK_CHARS,
@@ -187,9 +196,15 @@ class Uc4StatefulProcessor(StatefulProcessor):
         }
         self.model = dict(model)
         self.alert_threshold = float(alert_threshold)
+        self.trigger_on_ratio = float(trigger_on_ratio)
+        self.trigger_off_ratio = float(trigger_off_ratio)
         self.use_kafka_timestamp = bool(use_kafka_timestamp)
         self.state_chunk_chars = int(state_chunk_chars)
-        self.uc1 = Uc1Processor(lateness_ms=int(lateness_ms))
+        self.uc1 = Uc1Processor(
+            lateness_ms=int(lateness_ms),
+            trigger_on_ratio=self.trigger_on_ratio,
+            trigger_off_ratio=self.trigger_off_ratio,
+        )
         self._handle: StatefulProcessorHandle | None = None
         self._state: Any = None
 
@@ -468,7 +483,13 @@ class Uc4StatefulProcessor(StatefulProcessor):
             if features is None:
                 state["counters"]["failed_features"] += 1
                 continue
-            prediction = float(score_model(self.model, features))
+            feature_values: dict[str, Any] = dict(features)
+            extra = uc4_v2_extra_features(features)
+            model_features = self.model.get("features") or []
+            for name in model_features:
+                if name in extra and feature_values.get(name) is None:
+                    feature_values[name] = extra[name]
+            prediction = float(score_model(self.model, feature_values))
             alerted = bool(prediction >= self.alert_threshold)
             emitted_ms = int(time.time() * 1000)
             if emitted_ms < now_ms:
@@ -486,6 +507,8 @@ class Uc4StatefulProcessor(StatefulProcessor):
             out["third_chunk_arrival_wall_ms"] = int(third_arrival)
             out["ready_wall_ms"] = int(now_ms)
             out["emitted_wall_ms"] = int(emitted_ms)
+            if "max_log_pd" in model_features and "max_log_pd" in extra:
+                out["max_log_pd"] = float(extra["max_log_pd"])
             for column in FEATURE_COLUMNS:
                 out[column] = float(features.get(column, 0.0))
             out_rows.append(out)

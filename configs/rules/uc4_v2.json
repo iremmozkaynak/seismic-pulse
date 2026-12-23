@@ -1,0 +1,18 @@
+{
+  "use_case": "UC4",
+  "rule_version": "v2",
+  "description": "Reprocessing experiment v2: detector rule change (STA/LTA TRIGGER_ON ratio 3.5, trigger_off 1.5) and early-magnitude model v2 with one new feature/prediction field max_log_pd (largest log10(Pd) among the first three stations) that has a default (-4.0) for feature vectors lacking it. Runs beside v1 (rule_version=v2, model_version=v2).",
+  "feature_version": "uc4_v2",
+  "model_path": "configs/models/eew_magnitude_v2.json",
+  "thresholds": {
+    "trigger_on_ratio": 3.5,
+    "trigger_off_ratio": 1.5
+  },
+  "window_ms": 3000,
+  "alert_threshold": 4.0,
+  "reordering": {
+    "allowed_lateness_ms": 1000,
+    "experiment_lateness_ms": [1000, 5000]
+  },
+  "stations_csv": "course-assets-v1/data/stations.csv"
+}

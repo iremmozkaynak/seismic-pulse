@@ -2,6 +2,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from seismohelpers import (
+    TRIGGER_OFF,
+    TRIGGER_ON,
     SosState,
     StaLtaState,
     bandpass,
@@ -11,6 +13,45 @@ from seismohelpers import (
     stalta_init,
     triggers,
 )
+
+
+def triggers_with_thresholds(
+    ratios,
+    state: StaLtaState,
+    first_sample_ms: int,
+    fs: float = 100.0,
+    trigger_on_ratio: float = TRIGGER_ON,
+    trigger_off_ratio: float = TRIGGER_OFF,
+):
+    """Turn STA/LTA ratios into TRIGGER_ON/OFF events with configurable thresholds.
+
+    For the reference thresholds (4.0 / 1.5) this delegates to the course
+    helper ``seismohelpers.triggers`` so v1 behaviour is byte-for-byte the
+    reference method.  v2 reprocessing (experiment 3) passes a different
+    ``trigger_on_ratio`` (e.g. 3.5); the detection loop below is the same as
+    the reference helper with the two constants replaced by arguments.
+    """
+    if trigger_on_ratio <= 0:
+        raise ValueError("trigger_on_ratio must be positive")
+    if trigger_off_ratio < 0 or trigger_off_ratio >= trigger_on_ratio:
+        raise ValueError("trigger_off_ratio must be in [0, trigger_on_ratio)")
+    if (
+        float(trigger_on_ratio) == float(TRIGGER_ON)
+        and float(trigger_off_ratio) == float(TRIGGER_OFF)
+    ):
+        return triggers(ratios, state, first_sample_ms, fs)
+
+    events = []
+    dt = 1000.0 / fs
+    for i, r in enumerate(ratios):
+        t = first_sample_ms + int(round(i * dt))
+        if not state.on and r > trigger_on_ratio:
+            state.on = True
+            events.append(("TRIGGER_ON", t, r))
+        elif state.on and r < trigger_off_ratio:
+            state.on = False
+            events.append(("TRIGGER_OFF", t, r))
+    return events
 
 
 @dataclass
@@ -137,11 +178,22 @@ class Uc1Output:
 class Uc1Processor:
     """Processes waveform chunks for UC1 station trigger detection."""
 
-    def __init__(self, lateness_ms: int = 1000):
+    def __init__(
+        self,
+        lateness_ms: int = 1000,
+        trigger_on_ratio: float = TRIGGER_ON,
+        trigger_off_ratio: float = TRIGGER_OFF,
+    ):
         if lateness_ms < 0:
             raise ValueError("lateness_ms cannot be negative")
+        if trigger_on_ratio <= 0:
+            raise ValueError("trigger_on_ratio must be positive")
+        if trigger_off_ratio < 0 or trigger_off_ratio >= trigger_on_ratio:
+            raise ValueError("trigger_off_ratio must be in [0, trigger_on_ratio)")
 
         self.lateness_ms = lateness_ms
+        self.trigger_on_ratio = float(trigger_on_ratio)
+        self.trigger_off_ratio = float(trigger_off_ratio)
 
     @staticmethod
     def _chunk_end_ms(record: dict[str, Any]) -> float:
@@ -339,11 +391,13 @@ class Uc1Processor:
         )
 
         # Convert threshold crossings into trigger events.
-        detected = triggers(
+        detected = triggers_with_thresholds(
             ratios,
             state.stalta_state,
             first_sample_ms=start_ms,
             fs=sampling_rate,
+            trigger_on_ratio=self.trigger_on_ratio,
+            trigger_off_ratio=self.trigger_off_ratio,
         )
 
         for kind, time_ms, ratio in detected:

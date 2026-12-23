@@ -431,6 +431,17 @@ def run(args: argparse.Namespace) -> StreamingQuery:
         if args.lateness_ms is not None
         else int(reordering.get("allowed_lateness_ms", 1000))
     )
+    thresholds = config.get("thresholds", {})
+    trigger_on_ratio = (
+        float(args.trigger_on_ratio)
+        if args.trigger_on_ratio is not None
+        else float(thresholds.get("trigger_on_ratio", 4.0))
+    )
+    trigger_off_ratio = (
+        float(args.trigger_off_ratio)
+        if args.trigger_off_ratio is not None
+        else float(thresholds.get("trigger_off_ratio", 1.5))
+    )
     stations_path = args.stations or config.get("stations_csv", DEFAULT_STATIONS)
     sensitivities = load_sensitivities(stations_path)
 
@@ -459,6 +470,8 @@ def run(args: argparse.Namespace) -> StreamingQuery:
                 "mode": args.mode,
                 "rule_version": rule_version,
                 "lateness_ms": lateness_ms,
+                "trigger_on_ratio": trigger_on_ratio,
+                "trigger_off_ratio": trigger_off_ratio,
                 "topic": args.topic,
                 "starting_offsets": starting_offsets,
                 "ending_offsets": ending_offsets,
@@ -500,6 +513,8 @@ def run(args: argparse.Namespace) -> StreamingQuery:
             run_id=run_id,
             sensitivities=sensitivities,
             lateness_ms=lateness_ms,
+            trigger_on_ratio=trigger_on_ratio,
+            trigger_off_ratio=trigger_off_ratio,
             flush_at_ms=args.flush_at_ms,
             watermark_shift_ms=WATERMARK_DELAY_MS,
         )
@@ -592,6 +607,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", default=DEFAULT_CONFIG)
     parser.add_argument("--rule-version", default=None)
     parser.add_argument("--lateness-ms", type=int, default=None)
+    parser.add_argument(
+        "--trigger-on-ratio",
+        type=float,
+        default=None,
+        help="override thresholds.trigger_on_ratio from the rule config "
+        "(v2 reprocessing uses 3.5)",
+    )
+    parser.add_argument("--trigger-off-ratio", type=float, default=None)
     parser.add_argument("--stations", default=None)
     parser.add_argument("--bootstrap", default=DEFAULT_BOOTSTRAP)
     parser.add_argument("--topic", default=DEFAULT_TOPIC)

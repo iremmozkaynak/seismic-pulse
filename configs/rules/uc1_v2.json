@@ -1,0 +1,29 @@
+{
+  "use_case": "UC1",
+  "rule_version": "v2",
+  "description": "Reprocessing experiment v2: same reference detector with one rule change - STA/LTA TRIGGER_ON ratio 4.0 -> 3.5 (TRIGGER_OFF stays 1.5). More sensitive station triggers; run beside v1 with its own checkpoints/partitions (rule_version=v2).",
+  "thresholds": {
+    "trigger_on_ratio": 3.5,
+    "trigger_off_ratio": 1.5,
+    "gap_reset_seconds": 1.0,
+    "warmup_seconds": 30.0
+  },
+  "dsp": {
+    "sampling_rate_hz": 100.0,
+    "sta_window_seconds": 1.0,
+    "lta_window_seconds": 30.0,
+    "bandpass_low_hz": 1.0,
+    "bandpass_high_hz": 20.0,
+    "bandpass_sections": 2
+  },
+  "reordering": {
+    "allowed_lateness_ms": 1000,
+    "experiment_lateness_ms": [1000, 5000],
+    "chunk_seconds": 2,
+    "heartbeat_interval_ms": 1000
+  },
+  "health": {
+    "minute_ms": 60000
+  },
+  "stations_csv": "course-assets-v1/data/stations.csv"
+}

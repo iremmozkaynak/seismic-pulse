@@ -57,7 +57,10 @@ CREATE EXTERNAL TABLE IF NOT EXISTS predictions_avro (
   event_ms BIGINT,
   third_chunk_arrival_wall_ms BIGINT,
   ready_wall_ms BIGINT,
-  emitted_wall_ms BIGINT)
+  emitted_wall_ms BIGINT,
+  -- v2 early-magnitude field (NULL/default for v1 model rows; added to the
+  -- existing table with ALTER TABLE ... ADD COLUMNS in the v2 deployment)
+  max_log_pd DOUBLE)
 PARTITIONED BY (model_name STRING, model_version STRING, dt STRING)
 STORED AS AVRO
 LOCATION '/seismic/live/predictions_avro/';
@@ -125,7 +128,9 @@ CREATE EXTERNAL TABLE IF NOT EXISTS predictions_pq (
   event_ms BIGINT,
   third_chunk_arrival_wall_ms BIGINT,
   ready_wall_ms BIGINT,
-  emitted_wall_ms BIGINT)
+  emitted_wall_ms BIGINT,
+  -- v2 early-magnitude field (NULL/default for v1 model rows)
+  max_log_pd DOUBLE)
 PARTITIONED BY (model_name STRING, model_version STRING, dt STRING)
 STORED AS PARQUET
 LOCATION '/seismic/bounded/predictions_avro/';
@@ -183,7 +188,8 @@ LOCATION '/seismic/bounded/experiment_runs/';
 --     label, label_status, label_cutoff_ms
 --   eew_magnitude:  entity_id, event_ms, candidate_id, origin_ms, year,
 --     magnitude, label, label_status, label_cutoff_ms, mean_log_pd,
---     mean_tau_c, mean_log_dist, n_stations_ok, n_stations_excluded
+--     mean_tau_c, mean_log_dist, max_log_pd (v2), n_stations_ok,
+--     n_stations_excluded
 -- Parquet is read by column name, so missing columns come back as NULL.
 CREATE EXTERNAL TABLE IF NOT EXISTS training_sets (
   entity_id STRING,
@@ -208,7 +214,9 @@ CREATE EXTERNAL TABLE IF NOT EXISTS training_sets (
   n_stations_excluded INT,
   label DOUBLE,
   label_status STRING,
-  label_cutoff_ms BIGINT)
+  label_cutoff_ms BIGINT,
+  -- v2 UC4 feature (NULL for v1 training rows)
+  max_log_pd DOUBLE)
 PARTITIONED BY (model_name STRING, feature_version STRING, split STRING)
 STORED AS PARQUET
 LOCATION '/seismic/ml/training_sets/';

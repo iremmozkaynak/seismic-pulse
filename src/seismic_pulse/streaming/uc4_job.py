@@ -63,6 +63,7 @@ from seismic_pulse.streaming.uc4_stateful import (
     OUTPUT_SCHEMA,
     RECORD_CANDIDATE,
     RECORD_PREDICTION,
+    UNSET_MAX_LOG_PD,
     Uc4StatefulProcessor,
 )
 
@@ -289,6 +290,12 @@ def make_foreach_batch(
                         .cast("long")
                         .alias("ready_wall_ms"),
                         F.col("emitted_wall_ms"),
+                        F.when(
+                            F.col("max_log_pd") > F.lit(1.0e300), F.lit(None)
+                        )
+                        .otherwise(F.col("max_log_pd"))
+                        .cast("double")
+                        .alias("max_log_pd"),
                     )
                     .withColumn("model_name", F.lit(model_name))
                     .withColumn("model_version", F.lit(model_version))
@@ -342,6 +349,17 @@ def run(args: argparse.Namespace) -> StreamingQuery:
         if args.lateness_ms is not None
         else int(config.get("reordering", {}).get("allowed_lateness_ms", 1000))
     )
+    thresholds = config.get("thresholds", {})
+    trigger_on_ratio = (
+        float(args.trigger_on_ratio)
+        if args.trigger_on_ratio is not None
+        else float(thresholds.get("trigger_on_ratio", 4.0))
+    )
+    trigger_off_ratio = (
+        float(args.trigger_off_ratio)
+        if args.trigger_off_ratio is not None
+        else float(thresholds.get("trigger_off_ratio", 1.5))
+    )
     stations_path = args.stations or config.get("stations_csv", DEFAULT_STATIONS)
     sensitivities = load_sensitivities(stations_path)
     stations = load_station_coords(stations_path)
@@ -372,6 +390,8 @@ def run(args: argparse.Namespace) -> StreamingQuery:
                 "model": f"{model_name}:{model_version}",
                 "alert_threshold": alert_threshold,
                 "lateness_ms": lateness_ms,
+                "trigger_on_ratio": trigger_on_ratio,
+                "trigger_off_ratio": trigger_off_ratio,
                 "topic": args.topic,
                 "starting_offsets": starting_offsets,
                 "ending_offsets": ending_offsets,
@@ -412,6 +432,8 @@ def run(args: argparse.Namespace) -> StreamingQuery:
             stations=stations,
             model=model,
             lateness_ms=lateness_ms,
+            trigger_on_ratio=trigger_on_ratio,
+            trigger_off_ratio=trigger_off_ratio,
             alert_threshold=alert_threshold,
         )
         results = stream.groupBy("key").transformWithStateInPandas(
@@ -505,6 +527,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--model-path", default=None)
     parser.add_argument("--alert-threshold", type=float, default=None)
     parser.add_argument("--lateness-ms", type=int, default=None)
+    parser.add_argument("--trigger-on-ratio", type=float, default=None)
+    parser.add_argument("--trigger-off-ratio", type=float, default=None)
     parser.add_argument("--stations", default=None)
     parser.add_argument("--bootstrap", default=DEFAULT_BOOTSTRAP)
     parser.add_argument("--topic", default=DEFAULT_TOPIC)

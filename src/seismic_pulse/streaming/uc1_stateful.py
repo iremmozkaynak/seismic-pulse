@@ -132,6 +132,8 @@ class Uc1StatefulProcessor(StatefulProcessor):
         run_id: str,
         sensitivities: dict[str, float],
         lateness_ms: int = 1000,
+        trigger_on_ratio: float = 4.0,
+        trigger_off_ratio: float = 1.5,
         flush_at_ms: int | None = None,
         watermark_shift_ms: int = WATERMARK_DELAY_MS,
         seen_retention_ms: int = 3_600_000,
@@ -144,11 +146,17 @@ class Uc1StatefulProcessor(StatefulProcessor):
         self.run_id = run_id
         self.sensitivities = {str(k): float(v) for k, v in sensitivities.items()}
         self.lateness_ms = int(lateness_ms)
+        self.trigger_on_ratio = float(trigger_on_ratio)
+        self.trigger_off_ratio = float(trigger_off_ratio)
         self.flush_at_ms = None if flush_at_ms is None else int(flush_at_ms)
         self.watermark_shift_ms = int(watermark_shift_ms)
         self.seen_retention_ms = int(seen_retention_ms)
         self.seen_prune_threshold = int(seen_prune_threshold)
-        self.uc1 = Uc1Processor(lateness_ms=self.lateness_ms)
+        self.uc1 = Uc1Processor(
+            lateness_ms=self.lateness_ms,
+            trigger_on_ratio=self.trigger_on_ratio,
+            trigger_off_ratio=self.trigger_off_ratio,
+        )
         self._handle: StatefulProcessorHandle | None = None
         self._state: Any = None
 
