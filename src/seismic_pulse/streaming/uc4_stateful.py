@@ -34,8 +34,8 @@ are counted but applied once per event-time second.
 The output is one unified row stream with ``record_type`` ``candidate`` or
 ``prediction``; the job routes each type to ``candidates_avro`` /
 ``predictions_avro``.  Wall-clock timing fields are recorded when the chunk
-arrives (``third_chunk_arrival_wall_ms``: Kafka record timestamp in live mode,
-processing wall clock in bounded runs), when the window is found complete
+is ingested (``third_chunk_arrival_wall_ms``: processing wall clock when the
+microbatch reads the chunk), when the window is found complete
 (``ready_wall_ms``) and when the alert row is produced (``emitted_wall_ms``).
 
 The state JSON is stored as chunked ``ListState`` strings (the same Spark
@@ -567,15 +567,15 @@ class Uc4StatefulProcessor(StatefulProcessor):
             payload["sampling_rate"] = sampling_rate
             payload["samples"] = list(samples)
 
-            if self.use_kafka_timestamp:
-                raw_ts = row.get("kafka_ts_ms")
-                try:
-                    ts_int = int(raw_ts)
-                except (TypeError, ValueError):
-                    ts_int = 0
-                arrival_wall_ms = ts_int if ts_int > 0 else now_ms
-            else:
-                arrival_wall_ms = now_ms
+            # Arrival wall time: processing wall clock when the microbatch
+            # ingests the chunk (Kafka record timestamps carry event time in
+            # the reference replay, so they cannot be used as wall time).
+            raw_ingest = row.get("ingest_wall_ms")
+            try:
+                ingest_ms = int(raw_ingest)
+            except (TypeError, ValueError):
+                ingest_ms = 0
+            arrival_wall_ms = ingest_ms if ingest_ms > 0 else now_ms
             payload["arrival_wall_ms"] = arrival_wall_ms
 
             channel = state["uc1"].get(seed_id)

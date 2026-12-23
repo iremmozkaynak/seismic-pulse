@@ -169,6 +169,10 @@ def parse_kafka_records(raw: DataFrame) -> DataFrame:
         "%03d:%020d", F.col("partition"), F.col("offset")
     ).cast("string")
     kafka_ts_ms = F.unix_millis(F.col("timestamp")).cast("long")
+    # Kafka record timestamps carry event time in the reference replay (the
+    # chunk start), so the processing wall clock at ingestion is used for the
+    # latency fields instead of the broker timestamp.
+    ingest_wall_ms = F.unix_millis(F.current_timestamp()).cast("long")
     parsed = raw.select(
         F.lit(GLOBAL_KEY).alias("key"),
         event_ms.alias("event_ms"),
@@ -180,6 +184,7 @@ def parse_kafka_records(raw: DataFrame) -> DataFrame:
         raw_str.alias("payload"),
         F.timestamp_millis(event_ms).alias("event_time"),
         F.coalesce(kafka_ts_ms, F.lit(0)).alias("kafka_ts_ms"),
+        ingest_wall_ms.alias("ingest_wall_ms"),
     )
     valid = (
         F.col("event_ms").isNotNull()
@@ -408,7 +413,6 @@ def run(args: argparse.Namespace) -> StreamingQuery:
             model=model,
             lateness_ms=lateness_ms,
             alert_threshold=alert_threshold,
-            use_kafka_timestamp=(args.mode == "live"),
         )
         results = stream.groupBy("key").transformWithStateInPandas(
             statefulProcessor=processor,
