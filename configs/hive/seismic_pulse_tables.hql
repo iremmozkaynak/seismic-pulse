@@ -175,15 +175,24 @@ CREATE EXTERNAL TABLE IF NOT EXISTS experiment_runs (
 STORED AS PARQUET
 LOCATION '/seismic/bounded/experiment_runs/';
 
--- ---------------------------------------------------------------------------
 -- Shared ML platform tables (all carry model_name; see spec section 4.5)
--- ---------------------------------------------------------------------------
--- training_sets is a union schema: the UC3 feature columns are NULL on UC4 rows
--- and the UC4 columns are NULL on UC3 rows (Parquet files are read by column
--- name; missing columns come back as NULL).
+
+-- training_sets is a union schema over the per-model Parquet files:
+--   forecast_m3_7d: entity_id, event_ms, slot_start, n_1d, n_7d, n_30d,
+--     n_m3_30d, max_mag_7d, hours_since_m3, rate_ratio_7d, fault_km,
+--     label, label_status, label_cutoff_ms
+--   eew_magnitude:  entity_id, event_ms, candidate_id, origin_ms, year,
+--     magnitude, label, label_status, label_cutoff_ms, mean_log_pd,
+--     mean_tau_c, mean_log_dist, n_stations_ok, n_stations_excluded
+-- Parquet is read by column name, so missing columns come back as NULL.
 CREATE EXTERNAL TABLE IF NOT EXISTS training_sets (
   entity_id STRING,
   event_ms BIGINT,
+  slot_start TIMESTAMP,
+  candidate_id STRING,
+  origin_ms BIGINT,
+  year INT,
+  magnitude DOUBLE,
   n_1d INT,
   n_7d INT,
   n_30d INT,
@@ -192,18 +201,12 @@ CREATE EXTERNAL TABLE IF NOT EXISTS training_sets (
   hours_since_m3 DOUBLE,
   rate_ratio_7d DOUBLE,
   fault_km DOUBLE,
-  n_m3_7d INT,
-  candidate_id STRING,
-  origin_ms BIGINT,
-  year INT,
-  magnitude DOUBLE,
   mean_log_pd DOUBLE,
   mean_tau_c DOUBLE,
   mean_log_dist DOUBLE,
-  spread_log_pd DOUBLE,
   n_stations_ok INT,
   n_stations_excluded INT,
-  label INT,
+  label DOUBLE,
   label_status STRING,
   label_cutoff_ms BIGINT)
 PARTITIONED BY (model_name STRING, feature_version STRING, split STRING)
@@ -242,8 +245,7 @@ CREATE EXTERNAL TABLE IF NOT EXISTS model_labels (
   label_status STRING,
   label_available_ms BIGINT,
   label_source STRING,
-  label_version STRING,
-  label_event_id STRING)
+  label_version STRING)
 STORED AS PARQUET
 LOCATION '/seismic/ml/model_labels/';
 
@@ -256,12 +258,11 @@ CREATE EXTERNAL TABLE IF NOT EXISTS model_evaluations (
   prediction DOUBLE,
   baseline DOUBLE,
   label DOUBLE,
-  previous_label DOUBLE,
   evaluation_reason STRING,
   label_available_ms BIGINT,
+  previous_label DOUBLE,
   label_version_before STRING,
   label_version_after STRING,
-  abs_error DOUBLE,
   squared_error DOUBLE,
   baseline_squared_error DOUBLE,
   evaluated_at_ms BIGINT)
