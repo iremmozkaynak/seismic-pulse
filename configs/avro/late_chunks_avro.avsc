@@ -1,0 +1,32 @@
+{
+ "type": "record",
+ "name": "late_chunks_avro",
+ "namespace": "edu.hpdp.seismic",
+ "doc": "Side output for UC1 chunks that arrived after their event-time slot closed (treated as gaps). Live runs write Avro under /seismic/live/late_chunks/; bounded runs write Parquet under /seismic/bounded/late_chunks/. Partitioned by rule_version and dt.",
+ "fields": [
+  {
+   "name": "run_id",
+   "type": "string"
+  },
+  {
+   "name": "seed_id",
+   "type": "string"
+  },
+  {
+   "name": "start_event_ms",
+   "type": "long"
+  },
+  {
+   "name": "end_event_ms",
+   "type": "long"
+  },
+  {
+   "name": "reason",
+   "type": "string"
+  },
+  {
+   "name": "emitted_wall_ms",
+   "type": "long"
+  }
+ ]
+}

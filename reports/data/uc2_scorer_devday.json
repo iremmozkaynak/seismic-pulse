@@ -1,0 +1,20 @@
+{
+ "run_id": "uc2-bounded-dev-day-a",
+ "window": [
+  "2019-07-06T00:00:00Z",
+  "2019-07-07T00:00:00Z"
+ ],
+ "scorer_version": "1.0.0",
+ "uc2": {
+  "candidates": 1858,
+  "discarded_share": 0.6227125941872982,
+  "matched_rate": 0.9001426533523538,
+  "false_candidates_per_day": 70.0,
+  "catalog_recall_m2_5_within_100km": 0.2644694533762058,
+  "group_matches_agreeing_with_official": 0.993660855784469,
+  "time_to_match_s": {
+   "median": 58219.234,
+   "p95": 479391.60789999954
+  }
+ }
+}

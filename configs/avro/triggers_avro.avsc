@@ -1,0 +1,35 @@
+{
+ "type": "record",
+ "name": "triggers_avro",
+ "namespace": "edu.hpdp.seismic",
+ "fields": [
+  {
+   "name": "run_id",
+   "type": "string"
+  },
+  {
+   "name": "trigger_id",
+   "type": "string"
+  },
+  {
+   "name": "seed_id",
+   "type": "string"
+  },
+  {
+   "name": "kind",
+   "type": "string"
+  },
+  {
+   "name": "trigger_event_ms",
+   "type": "long"
+  },
+  {
+   "name": "peak_ratio",
+   "type": "double"
+  },
+  {
+   "name": "emitted_wall_ms",
+   "type": "long"
+  }
+ ]
+}

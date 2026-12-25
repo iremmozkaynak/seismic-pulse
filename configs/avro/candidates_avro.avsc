@@ -1,0 +1,46 @@
+{
+ "type": "record",
+ "name": "candidates_avro",
+ "namespace": "edu.hpdp.seismic",
+ "fields": [
+  {
+   "name": "run_id",
+   "type": "string"
+  },
+  {
+   "name": "candidate_id",
+   "type": "string"
+  },
+  {
+   "name": "state",
+   "type": "string"
+  },
+  {
+   "name": "first_trigger_event_ms",
+   "type": "long"
+  },
+  {
+   "name": "stations",
+   "type": {
+    "type": "array",
+    "items": "string"
+   }
+  },
+  {
+   "name": "catalog_event_id",
+   "type": [
+    "null",
+    "string"
+   ],
+   "default": null
+  },
+  {
+   "name": "catalog_version",
+   "type": [
+    "null",
+    "int"
+   ],
+   "default": null
+  }
+ ]
+}

@@ -1,0 +1,37 @@
+{
+ "run_id": "uc4-bounded-dev-day-a",
+ "window": [
+  "2019-07-06T00:00:00Z",
+  "2019-07-07T00:00:00Z"
+ ],
+ "scorer_version": "1.0.0",
+ "uc2": {
+  "candidates": 1857,
+  "discarded_share": 0.6230479267635972,
+  "matched_rate": 0.9,
+  "false_candidates_per_day": 70.0,
+  "catalog_recall_m2_5_within_100km": 0.2644694533762058,
+  "group_matches_agreeing_with_official": 0.0,
+  "time_to_match_s": {
+   "median": null,
+   "p95": null
+  }
+ },
+ "uc4": {
+  "v1": {
+   "predictions": 965,
+   "mae_magnitude": 0.44727332037243084,
+   "hits": 12,
+   "misses": 60,
+   "false_alarms": 5,
+   "scoring_latency_ms": {
+    "median": 16687.0,
+    "p95": 18765.8
+   },
+   "end_to_end_latency_ms": {
+    "median": 16689.0,
+    "p95": 18777.2
+   }
+  }
+ }
+}

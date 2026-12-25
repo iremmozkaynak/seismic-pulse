@@ -1,0 +1,79 @@
+{
+ "type": "record",
+ "name": "predictions_avro",
+ "namespace": "edu.hpdp.seismic",
+ "doc": "v2 schema of the predictions_avro contract table. Adds one nullable prediction field (max_log_pd) with a default of null so that Avro schema resolution lets readers using this schema read old v1 files (missing field -> null) through the same Hive table. See configs/hive/v2_migration.hql.",
+ "fields": [
+  {
+   "name": "run_id",
+   "type": "string"
+  },
+  {
+   "name": "entity_id",
+   "type": "string"
+  },
+  {
+   "name": "features",
+   "type": {
+    "type": "map",
+    "values": "double"
+   }
+  },
+  {
+   "name": "prediction",
+   "type": "double"
+  },
+  {
+   "name": "baseline",
+   "type": [
+    "null",
+    "double"
+   ],
+   "default": null
+  },
+  {
+   "name": "alerted",
+   "type": [
+    "null",
+    "boolean"
+   ],
+   "default": null
+  },
+  {
+   "name": "is_warmup",
+   "type": "boolean"
+  },
+  {
+   "name": "event_ms",
+   "type": "long"
+  },
+  {
+   "name": "third_chunk_arrival_wall_ms",
+   "type": [
+    "null",
+    "long"
+   ],
+   "default": null
+  },
+  {
+   "name": "ready_wall_ms",
+   "type": [
+    "null",
+    "long"
+   ],
+   "default": null
+  },
+  {
+   "name": "emitted_wall_ms",
+   "type": "long"
+  },
+  {
+   "name": "max_log_pd",
+   "type": [
+    "null",
+    "double"
+   ],
+   "default": null
+  }
+ ]
+}

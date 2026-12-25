@@ -1,0 +1,25 @@
+{
+ "run_id": "uc1-bounded-dev-day-a",
+ "window": [
+  "2019-07-06T00:00:00Z",
+  "2019-07-07T00:00:00Z"
+ ],
+ "scorer_version": "1.0.0",
+ "uc1": {
+  "triggers": 5727,
+  "picks": 5972,
+  "matched": 2295,
+  "precision": 0.4007333682556312,
+  "recall": 0.38429336905559275,
+  "trigger_minus_pick_ms": {
+   "median": 100.0,
+   "p95": 1639.2999999999997
+  }
+ },
+ "station_health": {
+  "rows": 7200,
+  "duplicates": 0,
+  "chunks_too_late": 0,
+  "gap_seconds": 0.0
+ }
+}

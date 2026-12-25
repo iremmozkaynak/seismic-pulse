@@ -1,0 +1,39 @@
+{
+ "type": "record",
+ "name": "station_health_avro",
+ "namespace": "edu.hpdp.seismic",
+ "fields": [
+  {
+   "name": "run_id",
+   "type": "string"
+  },
+  {
+   "name": "seed_id",
+   "type": "string"
+  },
+  {
+   "name": "minute_event_ms",
+   "type": "long"
+  },
+  {
+   "name": "chunks",
+   "type": "int"
+  },
+  {
+   "name": "duplicates",
+   "type": "int"
+  },
+  {
+   "name": "chunks_too_late",
+   "type": "int"
+  },
+  {
+   "name": "gap_seconds",
+   "type": "double"
+  },
+  {
+   "name": "mean_delay_ms",
+   "type": "long"
+  }
+ ]
+}

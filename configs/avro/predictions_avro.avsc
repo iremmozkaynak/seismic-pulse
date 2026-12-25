@@ -1,0 +1,70 @@
+{
+ "type": "record",
+ "name": "predictions_avro",
+ "namespace": "edu.hpdp.seismic",
+ "fields": [
+  {
+   "name": "run_id",
+   "type": "string"
+  },
+  {
+   "name": "entity_id",
+   "type": "string"
+  },
+  {
+   "name": "features",
+   "type": {
+    "type": "map",
+    "values": "double"
+   }
+  },
+  {
+   "name": "prediction",
+   "type": "double"
+  },
+  {
+   "name": "baseline",
+   "type": [
+    "null",
+    "double"
+   ],
+   "default": null
+  },
+  {
+   "name": "alerted",
+   "type": [
+    "null",
+    "boolean"
+   ],
+   "default": null
+  },
+  {
+   "name": "is_warmup",
+   "type": "boolean"
+  },
+  {
+   "name": "event_ms",
+   "type": "long"
+  },
+  {
+   "name": "third_chunk_arrival_wall_ms",
+   "type": [
+    "null",
+    "long"
+   ],
+   "default": null
+  },
+  {
+   "name": "ready_wall_ms",
+   "type": [
+    "null",
+    "long"
+   ],
+   "default": null
+  },
+  {
+   "name": "emitted_wall_ms",
+   "type": "long"
+  }
+ ]
+}

@@ -1,0 +1,79 @@
+{
+ "run_id": "uc3-live-feed-2019-a",
+ "window": [
+  "2019-07-04T00:00:00Z",
+  "2019-07-18T00:00:00Z"
+ ],
+ "scorer_version": "1.0.0",
+ "uc3": {
+  "v1/2019": {
+   "n": 7840,
+   "pending_label": 0,
+   "brier": 0.027739145089948278,
+   "brier_base_rate": 0.03805535853422865,
+   "brier_skill": 0.2710843844764075,
+   "calibration": [
+    {
+     "bin": "0.0-0.1",
+     "n": 7665,
+     "mean_forecast": 0.0082389043077205,
+     "observed": 0.0279191128506197
+    },
+    {
+     "bin": "0.1-0.2",
+     "n": 82,
+     "mean_forecast": 0.15588723761669712,
+     "observed": 0.06097560975609756
+    },
+    {
+     "bin": "0.2-0.3",
+     "n": 2,
+     "mean_forecast": 0.24419007825466876,
+     "observed": 1.0
+    },
+    {
+     "bin": "0.3-0.4",
+     "n": 0,
+     "mean_forecast": null,
+     "observed": null
+    },
+    {
+     "bin": "0.4-0.5",
+     "n": 1,
+     "mean_forecast": 0.46057912474434265,
+     "observed": 1.0
+    },
+    {
+     "bin": "0.5-0.6",
+     "n": 1,
+     "mean_forecast": 0.5054638745751288,
+     "observed": 1.0
+    },
+    {
+     "bin": "0.6-0.7",
+     "n": 1,
+     "mean_forecast": 0.6975754808539402,
+     "observed": 1.0
+    },
+    {
+     "bin": "0.7-0.8",
+     "n": 1,
+     "mean_forecast": 0.7833876800906477,
+     "observed": 1.0
+    },
+    {
+     "bin": "0.8-0.9",
+     "n": 1,
+     "mean_forecast": 0.8965375610954871,
+     "observed": 1.0
+    },
+    {
+     "bin": "0.9-1.0",
+     "n": 86,
+     "mean_forecast": 0.9955806262184106,
+     "observed": 1.0
+    }
+   ]
+  }
+ }
+}
