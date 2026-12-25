@@ -99,9 +99,10 @@ Each item below was verified with the same code that the final jobs use.
    the root cause with `docker/docker-compose.override.yml`
    (`ENSURE_NAMENODE_DIR=/tmp/hadoop-hadoop/dfs/name`, the path the image actually uses,
    so the entrypoint does not reformat on start), restored the HDFS data from local
-   exports, re-applied the Hive DDL, and re-ran the affected UC4 training job (Section
-   6.4). This incident is the reason the fault-tolerance experiment (Section 8.4) is
-   reported with the guarantees the sinks actually provide.
+   exports, re-applied the Hive DDL, restored the UC4 model registry row from the
+   restored model artifact, and re-ran the UC4 training job to verify the pipeline on
+   the restored cluster (Section 6.4). This incident is the reason the fault-tolerance
+   experiment (Section 8.4) is reported with the guarantees the sinks actually provide.
 
 ---
 
@@ -437,3 +438,210 @@ report names its `run_id`; the full table is in Section 8.6. Observations:
   have provenance rows.
 
 ---
+
+## 6. ML platform
+
+Both models (the UC3 7-day M≥3 forecast and the UC4 magnitude estimate) live on one small
+platform: JSON model documents, one scoring function, shared point-in-time `training_sets`
+and `model_registry` tables, and one delayed-label join writing `model_labels` and
+`model_evaluations`. Training is bounded Spark MLlib; scoring is a pure-Python function
+that the streaming jobs and the training jobs call with the same JSON files.
+
+### 6.1 Model format and the single scoring function
+
+A model is a JSON document with the required keys `model_name`, `model_version`, `type`
+(`linear` returns a real value, `logistic` returns a probability in [0, 1]),
+`feature_version`, `features` (ordered list of feature names) and `coefficients`
+(`{"intercept": b, "<feature>": w, ...}`). Optional keys are `defaults` (a value to use
+when a feature is missing or NULL, used by the v2 reprocessing, Section 6.6),
+`alert_threshold`, `climatology`, `training` metadata and `metrics`. The two production
+models are:
+
+| Model | Version | Type | Feature version | Features (coefficient) |
+|---|---|---|---|---|
+| `forecast_m3_7d` | `v1` | `logistic` | `uc3_v1` | intercept −3.82219; `n_1d` 0.06014; `n_7d` 0.00339; `n_30d` 0.00409; `n_m3_30d` 0.03004; `max_mag_7d` 0.63519; `hours_since_m3` −0.000192; `rate_ratio_7d` −0.03478; `fault_km` 0.0000999 |
+| `eew_magnitude` | `v1` | `linear` | `uc4_v1` | intercept 5.08743; `mean_log_pd` 0.58760; `mean_tau_c` 0.08172; `mean_log_dist` 0.84587; `alert_threshold` 4.0 |
+
+`forecast_m3_7d` also carries the frozen 2000–2018 climatology (6,575 days, 140 cells:
+94,196 M≥1.5 events, 4,308 M≥3 events, weekly M≥1.5 counts per cell) used to compute the
+`baseline` base-rate prediction in `uc3_job`. `eew_magnitude_v1.json` carries the metrics
+of its 2010–2017 train and 2018 validation splits (Section 6.4).
+
+`seismic_pulse.ml.model` is the only scoring code: `load_model` reads and validates a JSON
+file (required keys, finite coefficients, feature/coefficient alignment), `save_model`
+writes it, `score_model(model, features)` returns the value for `linear` or
+`sigmoid(intercept + Σ w·x)` for `logistic`, filling an absent or `None` feature from
+`defaults` and raising on a missing feature that has no default, and `score_rows` applies
+the same computation to a batch. `uc3_job` (`uc3_stateful.py`) calls `score_rows` for every
+cell-slot, `uc4_job` (`uc4_stateful.py`) calls `score_model` and sets
+`alerted = prediction >= alert_threshold`; both training jobs score their metric rows with
+the same functions and `tests/test_v2_features.py` checks the default-filled scoring path.
+There is no second scoring implementation in either track.
+
+### 6.2 Shared ML tables
+
+All shared tables are Parquet under `/seismic/ml/` and are exposed as external Hive tables
+(`configs/hive/seismic_pulse_tables.hql`); every row carries `run_id` (or the model
+identity and the writing job's `run_id` where there is no `run_id` column).
+
+* `training_sets` — partitioned by `model_name`, `feature_version`, `split`; union schema
+  over the two model families (UC3 columns `slot_start`, `n_1d` … `fault_km`;
+  UC4 columns `candidate_id`, `origin_ms`, `year`, `magnitude`, `mean_log_pd`,
+  `mean_tau_c`, `mean_log_dist`, `max_log_pd`, `n_stations_ok`, `n_stations_excluded`;
+  shared `entity_id`, `event_ms`, `label`, `label_status`, `label_cutoff_ms`; Parquet is
+  read by column name so the other model's columns come back NULL).
+* `model_registry` — one row per trained model version: `model_name`, `model_version`,
+  `type`, `feature_version`, `features`, `coefficients`, `model_path`, `run_id`,
+  `trained_at_ms`, `train_start_ms`, `train_end_ms`, `train_rows`, `validation_rows` and the
+  Brier metrics for UC3.
+* `model_labels` and `model_evaluations` — written by the delayed-label join
+  (Section 6.5).
+
+Counts in this deployment (Hive, before experiment 3 adds `uc4_v2` rows):
+`training_sets` `forecast_m3_7d/uc3_v1` train 3,682,000, validation 204,400, test 204,400
+rows; `eew_magnitude/uc4_v1` train 440, validation 32 rows; `model_registry` 2 rows
+(`forecast_m3_7d` v1, `eew_magnitude` v1).
+
+### 6.3 Point-in-time training sets
+
+**UC3 (`forecast_m3_7d`).** A training row is one (cell, 6-hour slot) pair with features
+computed only from what was known at the slot: the latest catalog version of every event
+with `available_at <= slot_ms`, events counted by `origin_ms` in `(t − W, t]` for W = 1 d,
+7 d, 30 d (`n_1d`, `n_7d`, `n_30d` for M≥1.5; `n_m3_30d` for M≥3; `max_mag_7d`;
+`hours_since_m3` capped at 8,760 h; `rate_ratio_7d = n_7d / max(weekly_m15, …)` from the
+climatology; static `fault_km`), so catalog revisions published after the slot cannot leak
+into the features. The label is 1 if a final catalog event with M≥3 has `origin_ms` in
+`(t, t + 7 d]` and 0 otherwise; it is decidable only at `label_cutoff_ms = t + 14 d`, and
+rows before the cutoff are marked `PENDING_LABEL` in label tables. `uc3_train` replayed
+29,220 slots (2017–2020, warm-up before 2018-01-01): 3,682,000 train rows (2010–2017
+backfill from the catalog CSV plus the 2017 replay), 204,400 validation rows (2018) and
+204,400 test rows (2019). The 2018/2019 validation Brier skill against the frozen
+climatology baseline is 0.2880 / 0.2885 (Section 8, UC3). All features are produced by the
+same functions in `seismic_pulse.core.uc3_profiles` and used by `uc3_job` and `uc3_train`.
+
+**UC4 (`eew_magnitude`).** There is no static feature table for the waveform side: training
+replays the training windows through the *same* UC1 detector and UC2 association code as
+the bounded streaming job (`uc4_train` imports `seismic_pulse.core` and the streaming
+feature helpers), keeps the first `PRELIMINARY` candidate per event, and computes
+`mean_log_pd`, `mean_tau_c` (mean over the first three stations in trigger order of
+`log10(Pd)` and τc over the 3 s window starting at the station's own trigger time) and
+`mean_log_dist` (mean `log10(1 + d)` of station 2 and 3 distances from station 1). The
+label is the catalog magnitude; the split is by year (train 2010–2017, validation 2018),
+so validation is strictly out of time. Across 492 catalog events (2010–2018) the ingest
+index has 8,092 rows (7,962 ok, 115 `no_file`, 10 `unreadable`, 5 `gap`); 472 events yield
+a usable candidate feature row, 20 events are excluded and listed with reasons in
+`reports/data/uc4_training_exclusions.json`
+(`incomplete_3s_window` 8, `no_matching_preliminary_candidate` 8,
+`fewer_than_3_usable_stations` 3, `no_preliminary_candidate` 1). The training labels only
+cover magnitudes 2.5–4.45 (13 events ≥4, none ≥6), which limits what the linear model can
+learn about large events; this is repeated in Section 9.
+
+### 6.4 Training jobs, model registry and the HDFS restore
+
+`jobs/uc3_train.py` fits `spark.ml.classification.LogisticRegression` (standardised
+features, `regParam=0`, `maxIter=100`, intercept) on the 3.68 M train rows, evaluates on
+2018 and 2019 with the shared `score_rows`, writes `training_sets`, the registry row and
+`configs/models/forecast_m3_7d_v1.json` + `/seismic/ml/models/forecast_m3_7d/v1/model.json`.
+Run `uc3-train-v1-a` finished in 359.7 s (fit 56.7 s); validation 2018 Brier 0.011245 vs
+base rate 0.015794 (skill 0.2880), test 2019 Brier 0.016391 vs 0.023038 (skill 0.2885).
+
+`jobs/uc4_train.py` replays the 492 training windows (4 workers, 31.8 s), builds the 472
+feature rows, fits `spark.ml.regression.LinearRegression` (`regParam=0`, `maxIter=100`),
+scores train/validation rows with `score_model` and writes the model JSON, a copy under
+`/seismic/ml/models/eew_magnitude/v1/model.json`, `training_sets` rows, a
+`model_registry` row and an `experiment_runs` provenance row. Run `uc4-train-v1-a`
+finished in 58.5 s (fit 3.0 s): train MAE 0.2160 (440 rows), validation 2018 MAE 0.2295
+(32 rows); at an alert threshold of 4.0 the model alerts on 1 of 12 training events ≥4
+(hit 1, misses 11, 0 false alarms among 428 negatives) and on none of the validation rows
+(0 alerts, 1 miss, 0 false alarms).
+
+**HDFS data-loss incident and restore.** The course containers keep HDFS data in the
+container writable layer (no named volumes). After a Docker Desktop restart, a compose
+`up` recreated the NameNode and DataNode containers (new cluster id), wiping `/seismic`
+(Section 2). We added `docker/docker-compose.override.yml` (fixed `ENSURE_NAMENODE_DIR` =
+the path the image actually uses, DataNode ports) so future starts do not reformat, then
+restored `/seismic/bounded`, `/seismic/live` and `/seismic/ml` from the local Parquet/Avro
+exports taken earlier, re-applied the 17-table Hive DDL and `MSCK REPAIR`. To confirm the
+UC4 training pipeline still worked end-to-end on the restored infrastructure we re-ran
+`uc4_train` (`--run-id uc4-train-v1-a`): it regenerated the same 472 feature rows and
+440/32 split and fitted the same coefficients, but failed at the final HDFS copy because
+`/seismic/ml/models/eew_magnitude/v1/model.json` had already been restored (the job
+refuses to overwrite an existing model path). The model JSON was already byte-identical to
+the committed `configs/models/eew_magnitude_v1.json` from commit `bb4eff0`; the
+`model_registry` row was restored from that JSON (`add_uc4_registry.py`) with the original
+`run_id`, and the `experiment_runs` row of the original run was kept. Two provenance
+deviations are recorded here and in Section 8.6: the `experiment_runs` row of
+`uc4-train-v1-a` carries `code_commit=e9c7768` (the hash passed on the original command
+line) while the committed training code is `bb4eff0`, and the restore re-run took 3,158 s
+for the fit instead of 3.0 s because the machine was under memory pressure; its
+diagnostics were not written back to `configs/models/`.
+
+### 6.5 Delayed-label join
+
+One bounded Spark job, `jobs/ml_delayed_join.py` (logic in
+`seismic_pulse.ml.delayed_labels`), serves both models:
+
+1. It reads all predictions from bounded Parquet and live Avro
+   (`/seismic/{bounded,live}/predictions_avro`), normalises them and filters to the
+   requested run ids (`--uc3-runs`, `--uc4-runs`). Avro schema resolution lets the same
+   read cover v1 files (no `max_log_pd`) and v2 files.
+2. It builds label observations per model. For UC3 the key is the prediction's
+   `(entity_id, event_ms)` cell-slot: a `PENDING_LABEL` observation before
+   `label_cutoff_ms = t + 14 d`, then one `MATURE` observation per label version with
+   `label_available_ms = label_cutoff_ms`, label 1 if a final catalog event with M≥3 has
+   origin in `(t, t + 7 d]`. For UC4 the key is the prediction's candidate: final
+   non-`DISCARDED` candidate rows per run are matched greedily to catalog events with the
+   same matching rule as the official scorer (distance, time, magnitude floor) and one
+   observation is produced per catalog version ordered by `available_at`/version
+   (`label` = that version's magnitude, `label_source=catalog_revision`).
+3. `evaluate_observations` joins predictions to observations by key and emits
+   `model_labels` (one row per observation, including `PENDING_LABEL`, with
+   `label_status`, `label_available_ms`, `label_source`, `label_version`) and
+   `model_evaluations`: `evaluation_reason="label_arrived"` when the first mature label
+   becomes available, and `"label_changed"` (with `previous_label`,
+   `label_version_before`, `label_version_after`) whenever a later revision changes the
+   label value by more than `1e-9`. Every evaluation row scores all predictions made for
+   that key (`squared_error`, `baseline_squared_error`).
+4. Outputs overwrite `/seismic/ml/model_labels` and `/seismic/ml/model_evaluations`; the
+   job writes a `run_kind="ml_join"` provenance row, with `feature_version` and
+   `model_versions` derived from the processed runs' models, and an optional JSON summary
+   (`--summary-out reports/data/ml_delayed_label_join.json`).
+
+The matching code was validated offline against the official scorer on the bounded UC4
+dev-day export: 630 = 630 matches (same candidates matched to the same catalog events).
+The join was then run on this deployment with run id `ml-delayed-label-join-a`; its
+summary, the Hive counts and the `label_changed` examples are reported in Section 8 (ML
+platform) and committed in `reports/data/ml_delayed_label_join.json`.
+
+### 6.6 v2 model and reprocessing
+
+Experiment 3 tests the platform's ability to reprocess with a changed detection rule and
+an additional feature without touching the core code:
+
+* **Model v2** (`eew_magnitude` v2, `feature_version=uc4_v2`, `linear`) adds
+  `max_log_pd = max(log_pd_1..3)` and `defaults: {"max_log_pd": -4.0}` so a v1 prediction
+  row (NULL `max_log_pd`) can still be scored by the shared function. The training job
+  accepts `--model-version v2 --feature-version uc4_v2 --trigger-on-ratio 3.5
+  --trigger-off-ratio 1.5`, writes `training_sets/model_name=eew_magnitude/feature_version=uc4_v2/...`,
+  a `model_registry` row for v2, `configs/models/eew_magnitude_v2.json` and
+  `/seismic/ml/models/eew_magnitude/v2/model.json`, plus
+  `reports/data/uc4_v2_training_exclusions.json` and `uc4_v2_training_rows.json`.
+* **Rule v2** (`configs/rules/uc1_v2.json`, `uc4_v2.json`): `TRIGGER_ON` 4.0 → 3.5,
+  `TRIGGER_OFF` 1.5 unchanged; the detector is more sensitive and the derived
+  `TRIGGER_ON` stream changes, so reprocessing is a replay of the affected streaming
+  jobs, not only a model-file swap: `uc1_job --rule-version v2` (writes
+  `triggers_pq/rule_version=v2`; no trigger topic is published in this bounded run) and
+  `uc4_job` with rule v2 and model v2. `uc2_job` is unchanged and reads whichever
+  trigger topic the operator points it at.
+* **Schema evolution**: `configs/avro/predictions_avro_v2.avsc` adds the nullable field
+  `max_log_pd` with `default: null`; `configs/hive/v2_migration.hql` adds
+  `max_log_pd DOUBLE` to `predictions_avro`, `predictions_pq` and `training_sets`. Avro
+  schema resolution was verified empirically: files written with the v1 schema read as
+  `NULL` for `max_log_pd` through a reader using the v2 schema, so old predictions and new
+  predictions coexist in one table. The migration was applied once to this deployment
+  (re-running it fails because Hive rejects duplicate columns); old v1 rows show
+  `max_log_pd = NULL`.
+* **Reprocessing runs**: `uc1-bounded-v2-dev-day-a` and `uc4-bounded-v2-dev-day-a` replay
+  the dev day with the v2 rule; `uc4-live-v2-m71-a` runs in live mode for 120 s on the
+  finite `.ft` copy of the M7.1 hour to show the v2 model serving through the live Avro
+  sink (not a speed-1 latency run). Results and the v1/v2 comparison are in Section 8.3.
