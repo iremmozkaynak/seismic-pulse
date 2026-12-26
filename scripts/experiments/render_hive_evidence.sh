@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Render the saved Hive beeline transcripts (reports/data/*.tsv) as terminal-style PNGs
+# under reports/figures/. Requires the TSVs produced by hive_evidence.py and
+# uc3_independent_check.sh.
+set -uo pipefail
+cd ~/seismic-pulse
+DATA=reports/data
+FIG=reports/figures
+render () {
+  local name="$1" title="$2" sql="$3" note="$4"; shift 4
+  local args=()
+  for t in "$@"; do
+    if [ ! -s "$DATA/$t" ]; then echo "skip $name: missing $t"; return 0; fi
+    args+=(--tsv "$DATA/$t")
+  done
+  .venv/bin/python scripts/experiments/render_hive_png.py --out "$FIG/$name" \
+    --title "$title" --sql "$sql" --note "$note" "${args[@]}"
+}
+
+render hive_uc3_first_live_slot.png \
+  "UC3 first live slot 2019-07-04 00:00 UTC vs independent check" \
+  "SELECT region_cell, slot_start, n_1d, n_7d, n_30d, n_m3_30d, ROUND(max_mag_7d,3) AS max_mag_7d, ROUND(hours_since_m3,3) AS hours_since_m3, ROUND(rate_ratio_7d,3) AS rate_ratio_7d
+FROM region_profiles_pq
+WHERE run_id='uc3-bounded-2017-2020-a' AND slot_start = timestamp '2019-07-04 00:00:00'
+  AND region_cell IN ('35.5_-118.0','33.5_-116.5','34.0_-118.0') ORDER BY region_cell;" \
+  "Expected from pure-Python independent_uc3_check.py: n_30d = 3 / 1 / 95 for 35.5_-118.0 / 33.5_-116.5 / 34.0_-118.0" \
+  uc3_hive_first_live_slot_three_cells.tsv uc3_hive_first_live_slot_predictions.tsv
+
+render hive_exp2_late_data.png \
+  "Experiment 2 — late-data sensitivity (jitter 0/5 s x L 1 s/5 s)" \
+  "SELECT run_id, kind, COUNT(*) AS n_rows, COUNT(DISTINCT trigger_id) AS n_ids FROM triggers_pq WHERE run_id IN (...) GROUP BY run_id, kind;
+SELECT run_id, reason, COUNT(*) AS n_rows FROM late_chunks_pq WHERE run_id IN (...) GROUP BY run_id, reason;
+-- final candidate state per run (ROW_NUMBER by state rank, catalog_version)" \
+  "UC1/UC2 bounded dev-day runs on the canonical slice (j0) and the 5 s jittered replay (j5)" \
+  exp2_triggers_by_kind.tsv exp2_late_chunks.tsv exp2_candidates_final_states.tsv
+
+render hive_exp3_v1_v2.png \
+  "Experiment 3 — v2 reprocessing: UC1 thresholds and UC4 model v1 vs v2 in one Hive table" \
+  "SELECT run_id, rule_version, kind, COUNT(*) AS n_rows FROM triggers_pq WHERE run_id IN ('uc1-bounded-dev-day-a','uc1-bounded-v2-dev-day-a') GROUP BY run_id, rule_version, kind;
+SELECT run_id, model_version, COUNT(*) AS n_rows, SUM(alerted) AS n_alerts, COUNT(max_log_pd) AS n_max_log_pd_nonnull FROM predictions_pq WHERE run_id IN ('uc4-bounded-dev-day-a','uc4-bounded-v2-dev-day-a') GROUP BY run_id, model_version;
+SELECT model_name, model_version, COUNT(*) AS n_rows, COUNT(max_log_pd) AS n_nonnull FROM predictions_avro GROUP BY model_name, model_version;" \
+  "Avro schema resolution: old v1 files without max_log_pd read as NULL through the same table" \
+  exp3_triggers_pq_uc1_v1_v2.tsv exp3_predictions_pq_v1_v2.tsv exp3_predictions_avro_live_v1_v2.tsv exp3_predictions_avro_schema_resolution.tsv
+
+render hive_exp4_fault_tolerance.png \
+  "Experiment 4 — kill/restart on the M7.1 hour: bounded reference vs live run (Hive counts)" \
+  "SELECT 'bounded' AS source, kind, COUNT(*) AS n_rows, COUNT(DISTINCT trigger_id) AS n_ids FROM triggers_pq WHERE run_id='uc1-bounded-m71-slice-a' GROUP BY kind
+UNION ALL SELECT 'live', kind, COUNT(*), COUNT(DISTINCT trigger_id) FROM triggers_avro WHERE run_id='uc1-live-ft-m71-a' GROUP BY kind;
+-- candidates (UC2, UC4), predictions (UC4), forecasts/profiles (UC3): bounded vs live counts + distinct logical keys" \
+  "Logical keys: trigger_id; candidate_id/state; (entity_id, event_ms). Duplicates are reconciled by key in Section 8.4" \
+  exp4_uc1_live_bounded_triggers.tsv exp4_uc1_live_bounded_diff.tsv exp4_uc2_live_bounded_candidates.tsv exp4_uc2_live_bounded_final_states.tsv exp4_uc4_live_bounded_predictions.tsv exp4_uc3_live_bounded_predictions.tsv exp4_uc3_live_bounded_profiles.tsv
+
+render hive_experiment_runs.png \
+  "Provenance — experiment_runs (Parquet, /seismic/bounded/experiment_runs)" \
+  "SELECT run_kind, COUNT(*) AS n_rows, COUNT(DISTINCT run_id) AS n_runs FROM experiment_runs GROUP BY run_kind ORDER BY run_kind;
+SELECT run_id, track, run_kind, code_commit, rule_version, feature_version, replay_speed, replay_offset_ms, start_time, end_time FROM experiment_runs ORDER BY start_time;" \
+  "Every number quoted in the report names a run_id from this table" \
+  experiment_runs_counts.tsv experiment_runs_all.tsv
+
+render hive_table_counts.png \
+  "Hive 4.0.1 external tables over /seismic (16 tables) — row counts" \
+  "SHOW TABLES;
+SELECT 'triggers_avro' AS table_name, COUNT(*) AS n_rows FROM triggers_avro UNION ALL ...;
+SELECT run_id, COUNT(*) AS n_rows FROM experiment_runs GROUP BY run_id HAVING COUNT(*) > 1;" \
+  "Avro tables read /seismic/live, Parquet tables read /seismic/bounded and /seismic/ml" \
+  hive_table_counts.tsv experiment_runs_duplicate_run_ids.tsv

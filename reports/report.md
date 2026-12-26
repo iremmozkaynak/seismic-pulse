@@ -152,7 +152,7 @@ Each item below was verified with the same code that the final jobs use.
          └── ml/{training_sets,models,model_registry,model_labels,model_evaluations}
                 │
                 ▼
-   Hive 4.0.1 external tables (17 tables, configs/hive/seismic_pulse_tables.hql)
+   Hive 4.0.1 external tables (16 tables, configs/hive/seismic_pulse_tables.hql)
                 │
                 ├── beeline / Hive queries (evidence, screenshots)
                 └── course-assets-v1/scorer/scorer.py (official metrics, reads the export tree)
@@ -184,7 +184,7 @@ docker compose -f docker-compose.yml -f ../../docker/docker-compose.override.yml
 ### 4.2 Hive DDL
 
 ```bash
-# external tables under /seismic/ (17 tables: contract, side outputs, ML tables)
+# external tables under /seismic/ (16 tables: contract, side outputs, ML tables)
 docker exec docker-hiveserver2-1 /opt/hive/bin/beeline \
   -u jdbc:hive2://localhost:10000/default -n hive \
   -f /contract/../configs/hive/...   # see README: the HQL file is copied into the container or piped on stdin
@@ -213,9 +213,9 @@ docker exec -i docker-hiveserver2-1 /opt/hive/bin/beeline -u jdbc:hive2://localh
 # speed-1 latency window (M7.1 shown; same pattern for M6.4 2019-07-04T17:00:00Z–18:00:00Z):
 .venv/bin/python course-assets-v1/producers/waveform_producer.py \
   --stations dev --start 2019-07-06T02:45:00Z --end 2019-07-06T03:45:00Z --speed 1 \
-  --log /tmp/uc4_m71b_speed1_producer.jsonl        # first line carries replay_offset_ms
+  --log /tmp/uc4_m71c_speed1_producer.jsonl        # first line carries replay_offset_ms
 # snapshot the Kafka offsets BEFORE starting the producer and pass them as --starting-offsets:
-#   .venv/bin/python scripts/experiments/uc4_offsets_util.py end seis.waveform.chunks /tmp/uc4_m71b_start_offsets.json
+#   .venv/bin/python scripts/experiments/uc4_offsets_util.py end seis.waveform.chunks /tmp/uc4_m71c_start_offsets.json
 ```
 
 `--jitter <s> --seed <n>` add delayed chunks for experiment 2. The catalog topic holds the
@@ -267,11 +267,14 @@ export PYTHONPATH=src
   --ending-offsets   /tmp/uc1_devday_end_offsets.json \
   --max-offsets-per-trigger 30000 --checkpoint /tmp/uc4_ckpt_bounded_dev_day_a \
   --output-base hdfs://namenode:8020/seismic --code-commit "$(git rev-parse --short HEAD)" --master 'local[2]'
-# live speed-1 (M7.1):
-.venv/bin/python -m seismic_pulse.streaming.uc4_job --mode live --run-id uc4-live-speed1-m71-b \
-  --starting-offsets /tmp/uc4_m71b_start_offsets.json --checkpoint /tmp/uc4_ckpt_live_speed1_m71_b \
-  --output-base hdfs://namenode:8020/seismic --trigger-interval "1 second" --run-seconds 3710 \
+# live speed-1 (M7.1; wrapper scripts/experiments/run_uc4_speed1_m71c.sh):
+.venv/bin/python -m seismic_pulse.streaming.uc4_job --mode live --run-id uc4-live-speed1-m71-c \
+  --starting-offsets /tmp/uc4_m71c_start_offsets.json --checkpoint /tmp/uc4_ckpt_live_speed1_m71_c \
+  --output-base hdfs://namenode:8020/seismic --trigger-interval "1 second" --run-seconds 3730 \
   --replay-speed 1 --replay-offset-ms "$OFFSET" --code-commit 03bb7cd --master 'local[2]'
+# M6.4 window uses the same script with start/end 2019-07-04T17:00:00Z–18:00:00Z and run id
+# uc4-live-speed1-m64-a (scripts/experiments/run_uc4_speed1_m64.sh). The aborted run
+# uc4-live-speed1-m71-b was interrupted by a laptop suspend and is excluded from all metrics.
 ```
 
 Common options: `--stations`, `--bootstrap localhost:9092`, `--spark-packages` (default
@@ -297,7 +300,7 @@ Every real run writes one `experiment_runs` row at the end (Section 5.6).
 # shared delayed-label join (both models, shared tables model_labels + model_evaluations):
 .venv/bin/python -m seismic_pulse.jobs.ml_delayed_join --run-id ml-delayed-label-join-a \
   --uc3-runs uc3-bounded-2017-2020-a,uc3-bounded-feed-2019-a,uc3-live-feed-2019-a \
-  --uc4-runs uc4-bounded-dev-day-a,uc4-live-speed1-m71-b,uc4-live-speed1-m64-a \
+  --uc4-runs uc4-bounded-dev-day-a,uc4-live-speed1-m71-c,uc4-live-speed1-m64-a \
   --summary-out reports/data/ml_delayed_label_join.json \
   --code-commit <sha> --master 'local[2]'
 ```
@@ -433,9 +436,11 @@ report names its `run_id`; the full table is in Section 8.6. Observations:
   reproduced by the seeded experiment runs (experiment 2 includes `uc1-exp2-j0-l1` /
   `uc2-exp2-j0-l1`, the same canonical dev day) and by the bounded FT runs in experiment 4.
 * `uc3-bounded-2017-2020-a`, `uc3-bounded-feed-2019-a`, `uc3-live-feed-2019-a`,
-  `uc3-train-v1-a`, `uc4-train-v1-a`, `uc4-bounded-dev-day-a`, `uc4-live-speed1-m71-b`,
+  `uc3-train-v1-a`, `uc4-train-v1-a`, `uc4-bounded-dev-day-a`, `uc4-live-speed1-m71-c`,
   `uc4-live-speed1-m64-a`, the v2 training/deployment runs and the experiment runs all
-  have provenance rows.
+  have provenance rows. The aborted `uc4-live-speed1-m71-a` (HDFS reformat) and
+  `uc4-live-speed1-m71-b` (laptop suspend) wrote no provenance row; their partial outputs
+  are excluded from every metric and listed in Section 9.
 
 ---
 

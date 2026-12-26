@@ -1,0 +1,4 @@
+events in latest-version map as of slot: 312645
+35.5_-118.0 {'n_1d': 0, 'n_7d': 1, 'n_30d': 3, 'n_m3_30d': 0, 'max_mag_7d': 1.61, 'hours_since_m3': 8760.0, 'n_events_in_map': 10936, 'fault_km': 416.36}
+33.5_-116.5 {'n_1d': 0, 'n_7d': 1, 'n_30d': 1, 'n_m3_30d': 0, 'max_mag_7d': 1.83, 'hours_since_m3': 5694.719, 'n_events_in_map': 10681, 'fault_km': 329.33}
+34.0_-118.0 {'n_1d': 0, 'n_7d': 10, 'n_30d': 95, 'n_m3_30d': 3, 'max_mag_7d': 3.02, 'hours_since_m3': 147.154, 'n_events_in_map': 5184, 'fault_km': 474.83}
