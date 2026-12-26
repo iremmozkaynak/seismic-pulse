@@ -184,12 +184,10 @@ docker compose -f docker-compose.yml -f ../../docker/docker-compose.override.yml
 ### 4.2 Hive DDL
 
 ```bash
-# external tables under /seismic/ (16 tables: contract, side outputs, ML tables)
-docker exec docker-hiveserver2-1 /opt/hive/bin/beeline \
+# create/refresh the external tables under /seismic/ (16 tables: contract,
+# side outputs, ML tables; DDL is idempotent):
+docker exec -i docker-hiveserver2-1 /opt/hive/bin/beeline \
   -u jdbc:hive2://localhost:10000/default -n hive \
-  -f /contract/../configs/hive/...   # see README: the HQL file is copied into the container or piped on stdin
-# from scratch:
-docker exec -i docker-hiveserver2-1 /opt/hive/bin/beeline -u jdbc:hive2://localhost:10000/default -n hive \
   < configs/hive/seismic_pulse_tables.hql
 # v2 migration (already applied in this deployment; do NOT re-run blindly):
 #   configs/hive/v2_migration.hql  adds nullable max_log_pd to predictions_avro,
@@ -287,7 +285,8 @@ Every real run writes one `experiment_runs` row at the end (Section 5.6).
 
 ```bash
 # UC3 model (bounded Spark MLlib LogisticRegression over point-in-time training sets):
-.venv/bin/python -m seismic_pulse.jobs.uc3_train --run-id uc3-train-v1-a --code-commit <sha>
+.venv/bin/python -m seismic_pulse.jobs.uc3_train --run-id uc3-train-v1-a \
+  --code-commit "$(git rev-parse --short HEAD)"
 # UC4 model v1 (bounded Spark MLlib LinearRegression over 492 events → 472 feature rows):
 .venv/bin/python -m seismic_pulse.jobs.uc4_train --run-id uc4-train-v1-a \
   --model-version v1 --feature-version uc4_v1 --workers 4 --master 'local[2]' --code-commit 03bb7cd
@@ -302,7 +301,7 @@ Every real run writes one `experiment_runs` row at the end (Section 5.6).
   --uc3-runs uc3-bounded-2017-2020-a,uc3-bounded-feed-2019-a,uc3-live-feed-2019-a \
   --uc4-runs uc4-bounded-dev-day-a,uc4-live-speed1-m71-c,uc4-live-speed1-m64-a \
   --summary-out reports/data/ml_delayed_label_join.json \
-  --code-commit <sha> --master 'local[2]'
+  --code-commit "$(git rev-parse --short HEAD)" --master 'local[2]'
 ```
 
 Model JSON format (`configs/models/*.json`): `model_name`, `model_version`, `type`
@@ -397,7 +396,7 @@ partition columns.
 | `configs/models/eew_magnitude_v1.json` | `eew_magnitude` v1, `linear`, features `mean_log_pd, mean_tau_c, mean_log_dist`; intercept 5.0874, coefficients 0.5876 / 0.0817 / 0.8459. |
 | `configs/models/eew_magnitude_v2.json` | `eew_magnitude` v2, `uc4_v2`, features + `max_log_pd`, `defaults: {"max_log_pd": -4.0}` (produced by experiment 3). |
 | `configs/avro/*.avsc` | Contract Avro schemas (`triggers_avro`, `candidates_avro`, `station_health_avro`, `predictions_avro`), plus `predictions_avro_v2.avsc` (adds nullable defaulted `max_log_pd`) and `late_chunks_avro.avsc`. |
-| `configs/hive/seismic_pulse_tables.hql` | Full 17-table DDL. |
+| `configs/hive/seismic_pulse_tables.hql` | Full 16-table DDL. |
 | `configs/hive/v2_migration.hql` | `ALTER TABLE ... ADD COLUMNS (max_log_pd DOUBLE)` for `predictions_avro`, `predictions_pq`, `training_sets`. |
 | `docker/docker-compose.override.yml` | WSL host overrides (DataNode ports, metastore port, fixed NameNode dir). |
 

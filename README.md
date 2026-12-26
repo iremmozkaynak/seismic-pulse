@@ -133,9 +133,11 @@ Parquet (`snappy`) under `/seismic/bounded/<table>/`; partitions are `rule_versi
 ### Models, training and the delayed-label join
 
 ```bash
-.venv/bin/python -m seismic_pulse.jobs.uc3_train --run-id uc3-train-v1-a --code-commit <sha>
+.venv/bin/python -m seismic_pulse.jobs.uc3_train --run-id uc3-train-v1-a \
+  --code-commit "$(git rev-parse --short HEAD)"
 .venv/bin/python -m seismic_pulse.jobs.uc4_train --run-id uc4-train-v1-a \
-  --model-version v1 --feature-version uc4_v1 --workers 4 --master 'local[2]' --code-commit <sha>
+  --model-version v1 --feature-version uc4_v1 --workers 4 --master 'local[2]' \
+  --code-commit "$(git rev-parse --short HEAD)"
 # UC4 v2 (experiment 3): TRIGGER_ON 4.0 -> 3.5, feature max_log_pd with default -4.0
 .venv/bin/python -m seismic_pulse.jobs.uc4_train --run-id uc4-train-v2-a \
   --model-version v2 --feature-version uc4_v2 --trigger-on-ratio 3.5 --trigger-off-ratio 1.5 \
@@ -145,7 +147,8 @@ Parquet (`snappy`) under `/seismic/bounded/<table>/`; partitions are `rule_versi
 .venv/bin/python -m seismic_pulse.jobs.ml_delayed_join --run-id ml-delayed-label-join-a \
   --uc3-runs uc3-bounded-2017-2020-a,uc3-bounded-feed-2019-a,uc3-live-feed-2019-a \
   --uc4-runs uc4-bounded-dev-day-a,uc4-live-speed1-m71-c,uc4-live-speed1-m64-a \
-  --summary-out reports/data/ml_delayed_label_join.json --code-commit <sha> --master 'local[2]'
+  --summary-out reports/data/ml_delayed_label_join.json \
+  --code-commit "$(git rev-parse --short HEAD)" --master 'local[2]'
 ```
 
 Model JSON format and the single scoring function `seismic_pulse.ml.model.score_model`
