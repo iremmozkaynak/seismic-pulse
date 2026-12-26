@@ -1,0 +1,8 @@
+{
+ "live_rows": 24640,
+ "bounded_rows": 24640,
+ "hdfs_live_forecast_avro_du": "426558  426558  /seismic/live/predictions_avro/model_name=forecast_m3_7d",
+ "same_rows_parquet_snappy_bytes": 101928,
+ "same_rows_avro_deflate_bytes": 674323,
+ "hdfs_bounded_predictions_pq_du": "12976096  12976096  /seismic/bounded/predictions_avro"
+}

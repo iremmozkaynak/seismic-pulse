@@ -1,0 +1,17 @@
+# hdfs dfs -du -s output (bytes  bytes  path)
+
+/seismic/live/triggers_avro	ERR du: `/seismic/live/triggers_avro': No such file or directory
+/seismic/live/station_health_avro	ERR du: `/seismic/live/station_health_avro': No such file or directory
+/seismic/live/candidates_avro	113913  113913  /seismic/live/candidates_avro
+/seismic/live/predictions_avro	505938  505938  /seismic/live/predictions_avro
+/seismic/live/predictions_avro/model_name=forecast_m3_7d	426558  426558  /seismic/live/predictions_avro/model_name=forecast_m3_7d
+/seismic/live/predictions_avro/model_name=eew_magnitude	79380  79380  /seismic/live/predictions_avro/model_name=eew_magnitude
+/seismic/bounded/triggers_avro	369931  369931  /seismic/bounded/triggers_avro
+/seismic/bounded/station_health_avro	110907  110907  /seismic/bounded/station_health_avro
+/seismic/bounded/candidates_avro	460808  460808  /seismic/bounded/candidates_avro
+/seismic/bounded/predictions_avro	12976096  12976096  /seismic/bounded/predictions_avro
+/seismic/bounded/region_profiles_pq	9180542  9180542  /seismic/bounded/region_profiles_pq
+/seismic/bounded/late_chunks	ERR du: `/seismic/bounded/late_chunks': No such file or directory
+/seismic/ml/training_sets	15549327  15549327  /seismic/ml/training_sets
+/seismic/ml/models	34235  34235  /seismic/ml/models
+/seismic/ml/model_registry	16219  16219  /seismic/ml/model_registry

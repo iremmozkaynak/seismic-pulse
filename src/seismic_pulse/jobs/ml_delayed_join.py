@@ -230,7 +230,12 @@ def run(args: argparse.Namespace) -> dict:
         pred_total = predictions.count()
         print(f"[ml-join] predictions rows={pred_total}", flush=True)
 
-        catalog = spark.read.csv(args.catalog, header=True, inferSchema=False).cache()
+        # Spark resolves bare paths against fs.defaultFS (HDFS here); make local
+        # catalog paths explicit file:// URIs so the default works unchanged.
+        catalog_path = args.catalog
+        if "://" not in catalog_path:
+            catalog_path = Path(catalog_path).resolve().as_uri()
+        catalog = spark.read.csv(catalog_path, header=True, inferSchema=False).cache()
         if args.as_of:
             as_of_ms = int(
                 __import__("datetime").datetime.fromisoformat(args.as_of.replace("Z", "+00:00")).timestamp()

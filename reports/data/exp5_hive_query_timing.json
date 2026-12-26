@@ -1,0 +1,46 @@
+{
+ "avro": [
+  18.148,
+  11.043,
+  10.249
+ ],
+ "parquet": [
+  9.595,
+  11.43,
+  9.689
+ ],
+ "runs": {
+  "avro": [
+   {
+    "elapsed_s": 18.148,
+    "result": "n_rows\tavg_prediction\tsum_baseline\tn_alerts\n7840\t0.021095\t207.2834\t0"
+   },
+   {
+    "elapsed_s": 11.043,
+    "result": "n_rows\tavg_prediction\tsum_baseline\tn_alerts\n7840\t0.021095\t207.2834\t0"
+   },
+   {
+    "elapsed_s": 10.249,
+    "result": "n_rows\tavg_prediction\tsum_baseline\tn_alerts\n7840\t0.021095\t207.2834\t0"
+   }
+  ],
+  "parquet": [
+   {
+    "elapsed_s": 9.595,
+    "result": "n_rows\tavg_prediction\tsum_baseline\tn_alerts\n7840\t0.021095\t207.2834\t0"
+   },
+   {
+    "elapsed_s": 11.43,
+    "result": "n_rows\tavg_prediction\tsum_baseline\tn_alerts\n7840\t0.021095\t207.2834\t0"
+   },
+   {
+    "elapsed_s": 9.689,
+    "result": "n_rows\tavg_prediction\tsum_baseline\tn_alerts\n7840\t0.021095\t207.2834\t0"
+   }
+  ]
+ },
+ "median_s": {
+  "avro": 11.043,
+  "parquet": 9.689
+ }
+}
