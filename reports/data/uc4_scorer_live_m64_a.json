@@ -1,0 +1,49 @@
+{
+ "run_id": "uc4-live-speed1-m64-a",
+ "window": [
+  "2019-07-04T17:00:00Z",
+  "2019-07-04T18:00:00Z"
+ ],
+ "scorer_version": "1.0.0",
+ "uc2": {
+  "candidates": 39,
+  "discarded_share": 0.5384615384615384,
+  "matched_rate": 0.9444444444444444,
+  "false_candidates_per_day": 24.0,
+  "catalog_recall_m2_5_within_100km": 0.22807017543859648,
+  "group_matches_agreeing_with_official": 0.0,
+  "time_to_match_s": {
+   "median": null,
+   "p95": null
+  }
+ },
+ "uc4": {
+  "v1": {
+   "predictions": 24,
+   "mae_magnitude": 0.4298815831294282,
+   "hits": 1,
+   "misses": 4,
+   "false_alarms": 0,
+   "scoring_latency_ms": {
+    "median": 7.5,
+    "p95": 11.849999999999998
+   },
+   "end_to_end_latency_ms": {
+    "median": 3696.0,
+    "p95": 4082.7
+   },
+   "lead_time_s": {
+    "M6.4 38443183": {
+     "Ridgecrest": -8.32,
+     "Trona": -9.31,
+     "Barstow": 14.6,
+     "Bakersfield": 26.47,
+     "Lancaster": 22.42,
+     "San Bernardino": 36.93,
+     "Los Angeles": 41.82,
+     "Las Vegas": 48.46
+    }
+   }
+  }
+ }
+}

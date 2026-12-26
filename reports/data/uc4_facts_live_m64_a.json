@@ -1,0 +1,182 @@
+{
+ "run_id": "uc4-live-speed1-m64-a",
+ "window": [
+  "2019-07-04T17:00:00Z",
+  "2019-07-04T18:00:00Z"
+ ],
+ "model_versions": [
+  "v1"
+ ],
+ "prediction_rows": 24,
+ "alerted_rows": 1,
+ "final_candidates": 39,
+ "final_states": {
+  "DISCARDED": 21,
+  "PENDING_VALIDATION": 18
+ },
+ "matched_candidates": 17,
+ "discarded_predictions": 6,
+ "matched_predictions": 17,
+ "mae_matched": 0.429882,
+ "signed_bias_mean": 0.09718,
+ "signed_bias_median": -0.017821,
+ "hits": 1,
+ "misses": 4,
+ "big_events_ge4": 5,
+ "false_alarms": 0,
+ "latency_ms": {
+  "scoring": {
+   "n": 24,
+   "min": 5,
+   "median": 7.5,
+   "p90": 11.0,
+   "p95": 11.849999999999998,
+   "p99": 14.309999999999999,
+   "max": 15,
+   "mean": 8.04
+  },
+  "end_to_end": {
+   "n": 24,
+   "min": 3514,
+   "median": 3696.0,
+   "p90": 4061.6,
+   "p95": 4082.7,
+   "p99": 4210.74,
+   "max": 4248,
+   "mean": 3754.0
+  }
+ },
+ "large_matched": [
+  {
+   "event_id": "38443183",
+   "magnitude": 6.4,
+   "origin": "2019-07-04T17:33:49+00:00",
+   "candidate_id": "7842910057aee2264149f2c3deace5e1fd9e78faf17abb681252932f5e60cc95",
+   "prediction": 4.856,
+   "signed_error": -1.544,
+   "alerted": true,
+   "max_log_pd": null
+  },
+  {
+   "event_id": "38443231",
+   "magnitude": 4.13,
+   "origin": "2019-07-04T17:40:18.520000+00:00",
+   "candidate_id": "a23389375b326e20c4c955bd708b46651e514163daa75d35444c90b59452edb7",
+   "prediction": 3.8524,
+   "signed_error": -0.2776,
+   "alerted": false,
+   "max_log_pd": null
+  }
+ ],
+ "large_signed_bias_mean": -0.9108,
+ "underestimated_large": 2,
+ "alerted_examples": [
+  {
+   "candidate_id": "7842910057aee2264149f2c3deace5e1fd9e78faf17abb681252932f5e60cc95",
+   "prediction": 4.856,
+   "alerted": true,
+   "catalog_event_id": "38443183",
+   "catalog_magnitude": 6.4
+  }
+ ],
+ "top_predictions": [
+  {
+   "candidate_id": "7842910057aee2264149f2c3deace5e1fd9e78faf17abb681252932f5e60cc95",
+   "prediction": 4.856,
+   "alerted": true,
+   "catalog_event_id": "38443183",
+   "catalog_magnitude": 6.4
+  },
+  {
+   "candidate_id": "a23389375b326e20c4c955bd708b46651e514163daa75d35444c90b59452edb7",
+   "prediction": 3.8524,
+   "alerted": false,
+   "catalog_event_id": "38443231",
+   "catalog_magnitude": 4.13
+  },
+  {
+   "candidate_id": "075b9438fd8bea04d45789ed4b96df544fcc4ab012cef2cd18704f2dd6faecf0",
+   "prediction": 3.757,
+   "alerted": false,
+   "catalog_event_id": "38443095",
+   "catalog_magnitude": 3.98
+  },
+  {
+   "candidate_id": "293a482e6c53d4811cb938b11a886109aae791314a1ab76a625bb8679fee3606",
+   "prediction": 3.7162,
+   "alerted": false,
+   "catalog_event_id": "38443223",
+   "catalog_magnitude": 3.8
+  },
+  {
+   "candidate_id": "4dd3967fba8ce4be46c080b05236ac33db3c599433e8648aeced3375158ae8df",
+   "prediction": 3.6864,
+   "alerted": false,
+   "catalog_event_id": null,
+   "catalog_magnitude": null
+  },
+  {
+   "candidate_id": "194684583964e178dca00249dfaf81bfed8b7ee16c921ada114831fe94e06e08",
+   "prediction": 3.5491,
+   "alerted": false,
+   "catalog_event_id": null,
+   "catalog_magnitude": null
+  },
+  {
+   "candidate_id": "e1b1e204a753c6e702eeaf4d819da25b219d5b348ccf3b5d6e5d23984c1df175",
+   "prediction": 3.4924,
+   "alerted": false,
+   "catalog_event_id": "38443271",
+   "catalog_magnitude": 3.07
+  },
+  {
+   "candidate_id": "a9e644395ecb558081588b09d726462a2119daf7c58fd471c3ae9e07570cdc9b",
+   "prediction": 3.4449,
+   "alerted": false,
+   "catalog_event_id": null,
+   "catalog_magnitude": null
+  },
+  {
+   "candidate_id": "ba0fbd0a8f49203d7a44f0d0e527c8783892db0000ced6fcf28a47f53f26855a",
+   "prediction": 3.4301,
+   "alerted": false,
+   "catalog_event_id": null,
+   "catalog_magnitude": null
+  },
+  {
+   "candidate_id": "9fc4faf4496e364cdff8bdabdf3e56b08d0c220c9bbbbb9126b518d6dd2f6fdd",
+   "prediction": 3.3669,
+   "alerted": false,
+   "catalog_event_id": "37421925",
+   "catalog_magnitude": 3.5
+  }
+ ],
+ "replay_speed": "1",
+ "replay_offset_ms": 236024713652,
+ "start_time": "2026-12-26 08:25:14.580079",
+ "end_time": "2026-12-26 09:27:34.823690",
+ "code_commit": "03bb7cd",
+ "rule_version": "v1",
+ "model_versions_prov": "eew_magnitude:v1",
+ "lead_time": {
+  "M6.4 38443183": {
+   "alert_event_ms": 1562261643192,
+   "origin_ms": 1562261629000,
+   "prediction": 4.856,
+   "lead_time_s": {
+    "Ridgecrest": -8.32,
+    "Trona": -9.31,
+    "Barstow": 14.6,
+    "Bakersfield": 26.47,
+    "Lancaster": 22.42,
+    "San Bernardino": 36.93,
+    "Los Angeles": 41.82,
+    "Las Vegas": 48.46
+   },
+   "blind_zone": [
+    "Ridgecrest",
+    "Trona"
+   ]
+  }
+ }
+}
