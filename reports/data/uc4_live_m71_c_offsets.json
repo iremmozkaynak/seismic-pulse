@@ -1,0 +1,66 @@
+{
+ "run_id": "uc4-live-speed1-m71-c",
+ "topic": "seis.waveform.chunks",
+ "window": [
+  "2019-07-06T02:45:00Z",
+  "2019-07-06T03:45:00Z"
+ ],
+ "start_offsets": {
+  "seis.waveform.chunks": {
+   "0": 95860,
+   "1": 95860,
+   "2": 95860,
+   "3": 191720,
+   "4": 95860,
+   "5": 287580,
+   "6": 95860,
+   "7": 95860,
+   "8": 191720,
+   "9": 95860,
+   "10": 95860,
+   "11": 191720
+  }
+ },
+ "end_offsets": {
+  "seis.waveform.chunks": {
+   "0": 99460,
+   "1": 99460,
+   "2": 99460,
+   "3": 198920,
+   "4": 99460,
+   "5": 298380,
+   "6": 99460,
+   "7": 99460,
+   "8": 198920,
+   "9": 99460,
+   "10": 99460,
+   "11": 198920
+  }
+ },
+ "producer_config": {
+  "producer": "waveform",
+  "replay_offset_ms": 235817440809,
+  "align_at": "2019-07-06T02:45:00.000Z",
+  "wall_zero_ms": 1798198540809,
+  "speed": "1",
+  "jitter_s": 0.0,
+  "seed": 0,
+  "stations": [
+   "CI.CLC..HHZ",
+   "CI.JRC2..HHZ",
+   "CI.SLA..HHZ",
+   "CI.SRT..HHZ",
+   "CI.TOW2..HHZ"
+  ],
+  "start": "2019-07-06T02:45:00Z",
+  "end": "2019-07-06T03:45:00Z"
+ },
+ "producer_done": [
+  {
+   "producer": "waveform",
+   "done": true,
+   "chunks": 18000,
+   "messages": 61200
+  }
+ ]
+}

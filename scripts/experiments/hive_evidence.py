@@ -2,7 +2,7 @@
 
 Usage (inside WSL, after live jobs are finished):
     .venv/bin/python scripts/experiments/hive_evidence.py repair
-    .venv/bin/python scripts/experiments/hive_evidence.py runs exp2 exp3 exp4 tables
+    .venv/bin/python scripts/experiments/hive_evidence.py runs exp2 exp3 exp4 tables ml uc4live
 """
 from __future__ import annotations
 
@@ -305,6 +305,89 @@ def stage_tables() -> None:
     )
 
 
+def stage_ml() -> None:
+    """Shared ML platform tables: registry, training sets, labels, evaluations."""
+    save(
+        "ml_registry",
+        "SELECT model_name, model_version, type, feature_version, run_id, train_rows, validation_rows, "
+        "ROUND(train_brier, 6) AS train_brier, ROUND(validation_brier, 6) AS validation_brier, "
+        "ROUND(test_brier, 6) AS test_brier FROM model_registry ORDER BY model_name, model_version;",
+        "ml",
+    )
+    save(
+        "ml_training_sets_counts",
+        "SELECT model_name, feature_version, split, COUNT(*) AS n_rows, "
+        "SUM(CASE WHEN label_status='PENDING_LABEL' THEN 1 ELSE 0 END) AS n_pending, "
+        "ROUND(AVG(label), 6) AS mean_label "
+        "FROM training_sets GROUP BY model_name, feature_version, split ORDER BY model_name, feature_version, split;",
+        "ml",
+    )
+    save(
+        "ml_labels_by_model",
+        "SELECT model_name, label_status, label_source, COUNT(*) AS n_rows, "
+        "COUNT(DISTINCT CONCAT(entity_id, ':', CAST(event_ms AS STRING))) AS n_keys "
+        "FROM model_labels GROUP BY model_name, label_status, label_source ORDER BY model_name, label_status, label_source;",
+        "ml",
+    )
+    save(
+        "ml_evaluations_by_model",
+        "SELECT model_name, model_version, evaluation_reason, COUNT(*) AS n_rows, "
+        "COUNT(DISTINCT run_id) AS n_runs, COUNT(DISTINCT CONCAT(run_id, ':', entity_id)) AS n_keys, "
+        "ROUND(AVG(squared_error), 6) AS avg_sq_error, ROUND(AVG(baseline_squared_error), 6) AS avg_base_sq_error "
+        "FROM model_evaluations GROUP BY model_name, model_version, evaluation_reason "
+        "ORDER BY model_name, model_version, evaluation_reason;",
+        "ml",
+    )
+    save(
+        "ml_evaluations_by_run",
+        "SELECT model_name, model_version, run_id, evaluation_reason, COUNT(*) AS n_rows, "
+        "ROUND(AVG(squared_error), 6) AS avg_sq_error "
+        "FROM model_evaluations GROUP BY model_name, model_version, run_id, evaluation_reason "
+        "ORDER BY model_name, model_version, run_id, evaluation_reason;",
+        "ml",
+    )
+    save(
+        "ml_label_changed_examples",
+        "SELECT model_name, model_version, run_id, entity_id, prediction, previous_label, label AS new_label, "
+        "label_version_before, label_version_after, evaluation_reason, label_available_ms "
+        "FROM model_evaluations WHERE evaluation_reason='label_changed' "
+        "ORDER BY model_name, run_id, event_ms LIMIT 25;",
+        "ml",
+    )
+
+
+def stage_uc4live() -> None:
+    """Speed-1 live UC4 runs: Hive view of predictions_avro + candidates_avro."""
+    runs = "('uc4-live-speed1-m71-c','uc4-live-speed1-m64-a')"
+    save(
+        "uc4_live_predictions_summary",
+        f"SELECT run_id, model_name, model_version, COUNT(*) AS n_rows, "
+        f"SUM(CASE WHEN alerted THEN 1 ELSE 0 END) AS n_alerts, ROUND(AVG(prediction), 4) AS mean_prediction, "
+        f"COUNT(ready_wall_ms) AS n_ready, COUNT(third_chunk_arrival_wall_ms) AS n_third_arrival, "
+        f"ROUND(AVG(emitted_wall_ms - ready_wall_ms), 1) AS avg_scoring_latency_ms, "
+        f"ROUND(AVG(emitted_wall_ms - third_chunk_arrival_wall_ms), 1) AS avg_end_to_end_ms "
+        f"FROM predictions_avro WHERE run_id IN {runs} GROUP BY run_id, model_name, model_version ORDER BY run_id;",
+        "uc4live",
+    )
+    save(
+        "uc4_live_alerts",
+        f"SELECT run_id, entity_id, ROUND(prediction, 4) AS prediction, alerted, ready_wall_ms, "
+        f"emitted_wall_ms, emitted_wall_ms - ready_wall_ms AS scoring_latency_ms, "
+        f"emitted_wall_ms - third_chunk_arrival_wall_ms AS end_to_end_ms "
+        f"FROM predictions_avro WHERE run_id IN {runs} AND alerted = true "
+        f"ORDER BY run_id, prediction DESC LIMIT 40;",
+        "uc4live",
+    )
+    save(
+        "uc4_live_candidates_summary",
+        f"SELECT run_id, COUNT(*) AS n_rows, COUNT(DISTINCT candidate_id) AS n_candidates, "
+        f"SUM(CASE WHEN state='DISCARDED' THEN 1 ELSE 0 END) AS n_discarded_rows, "
+        f"SUM(CASE WHEN state='PENDING_VALIDATION' THEN 1 ELSE 0 END) AS n_pending_validation_rows "
+        f"FROM candidates_avro WHERE run_id IN {runs} GROUP BY run_id ORDER BY run_id;",
+        "uc4live",
+    )
+
+
 def main() -> None:
     stages = sys.argv[1:] or ["repair", "runs"]
     if "repair" in stages:
@@ -325,6 +408,10 @@ def main() -> None:
         stage_exp4()
     if "tables" in stages:
         stage_tables()
+    if "ml" in stages:
+        stage_ml()
+    if "uc4live" in stages:
+        stage_uc4live()
 
 
 if __name__ == "__main__":

@@ -64,3 +64,21 @@ SELECT 'triggers_avro' AS table_name, COUNT(*) AS n_rows FROM triggers_avro UNIO
 SELECT run_id, COUNT(*) AS n_rows FROM experiment_runs GROUP BY run_id HAVING COUNT(*) > 1;" \
   "Avro tables read /seismic/live, Parquet tables read /seismic/bounded and /seismic/ml" \
   hive_table_counts.tsv experiment_runs_duplicate_run_ids.tsv
+
+render hive_uc4_live.png \
+  "UC4 speed-1 live runs — predictions_avro and candidates_avro (Hive)" \
+  "SELECT run_id, model_name, model_version, COUNT(*) AS n_rows, SUM(alerted) AS n_alerts, AVG(emitted_wall_ms - ready_wall_ms) ... FROM predictions_avro WHERE run_id IN ('uc4-live-speed1-m71-c','uc4-live-speed1-m64-a') GROUP BY ...;
+SELECT run_id, entity_id, prediction, alerted, ready_wall_ms, emitted_wall_ms, emitted - ready, emitted - third_chunk_arrival FROM predictions_avro WHERE alerted = true ...;
+SELECT run_id, COUNT(*), COUNT(DISTINCT candidate_id), SUM(state='DISCARDED') ... FROM candidates_avro WHERE run_id IN (...) GROUP BY run_id;" \
+  "Wall-clock columns are processing-clock milliseconds; scoring latency = emitted - ready, end-to-end = emitted - third chunk arrival" \
+  uc4_live_predictions_summary.tsv uc4_live_alerts.tsv uc4_live_candidates_summary.tsv
+
+render hive_ml_platform.png \
+  "ML platform — shared tables (model_registry, training_sets, model_labels, model_evaluations)" \
+  "SELECT model_name, model_version, type, feature_version, run_id, train_rows, validation_rows FROM model_registry;
+SELECT model_name, feature_version, split, COUNT(*) AS n_rows FROM training_sets GROUP BY ...;
+SELECT model_name, label_status, label_source, COUNT(*) AS n_rows FROM model_labels GROUP BY ...;
+SELECT model_name, model_version, evaluation_reason, COUNT(*) AS n_rows, AVG(squared_error) FROM model_evaluations GROUP BY ...;
+SELECT ... FROM model_evaluations WHERE evaluation_reason='label_changed' LIMIT 25;" \
+  "Written by uc3_train, uc4_train (v1 + v2) and the shared delayed-label join ml-delayed-label-join-a" \
+  ml_registry.tsv ml_training_sets_counts.tsv ml_labels_by_model.tsv ml_evaluations_by_model.tsv ml_evaluations_by_run.tsv ml_label_changed_examples.tsv

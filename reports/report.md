@@ -566,7 +566,7 @@ container writable layer (no named volumes). After a Docker Desktop restart, a c
 (Section 2). We added `docker/docker-compose.override.yml` (fixed `ENSURE_NAMENODE_DIR` =
 the path the image actually uses, DataNode ports) so future starts do not reformat, then
 restored `/seismic/bounded`, `/seismic/live` and `/seismic/ml` from the local Parquet/Avro
-exports taken earlier, re-applied the 17-table Hive DDL and `MSCK REPAIR`. To confirm the
+exports taken earlier, re-applied the 16-table Hive DDL and `MSCK REPAIR`. To confirm the
 UC4 training pipeline still worked end-to-end on the restored infrastructure we re-ran
 `uc4_train` (`--run-id uc4-train-v1-a`): it regenerated the same 472 feature rows and
 440/32 split and fitted the same coefficients, but failed at the final HDFS copy because
@@ -650,3 +650,260 @@ an additional feature without touching the core code:
   the dev day with the v2 rule; `uc4-live-v2-m71-a` runs in live mode for 120 s on the
   finite `.ft` copy of the M7.1 hour to show the v2 model serving through the live Avro
   sink (not a speed-1 latency run). Results and the v1/v2 comparison are in Section 8.3.
+
+---
+
+## 7. Acceptance checks
+
+Each subsection names its run ids, quotes the official scorer output (saved JSON under
+`reports/data/`) and shows the Hive evidence (TSV under `reports/data/`, rendered as
+`reports/figures/hive_*.png`). Provenance rows are listed in Section 8.6.
+
+### 7.1 UC1 — Station triggers (15 points)
+
+**Ordering fixtures.** `tests/test_uc1_fixtures.py` replays every fixture in
+`course-assets-v1/fixtures/ordering_*.jsonl` for L = 1 s and L = 5 s and compares the
+result with `ordering_expected.json`; the same fixtures are replayed through the Spark
+stateful processor (`tests/test_uc1_streaming_job.py::test_stateful_processor_matches_core_fixtures`,
+`::test_event_time_timer_fires_on_quiet_key`). Both paths reproduce the expected values
+exactly (`scripts/experiments/fixture_facts.sh`):
+
+| Fixture | L | TRIGGER_ON event ms | TRIGGER_OFF event ms | duplicates | too late | resets |
+|---|---|---|---|---|---|---|
+| in_order | 1 s | 1563308138128 | 1563308142968 | 0 | 0 | 0 |
+| in_order | 5 s | 1563308138128 | 1563308142968 | 0 | 0 | 0 |
+| reversed | 1 s | — | — | 0 | 357 | 0 |
+| reversed | 5 s | — | — | 0 | 353 | 0 |
+| duplicated | 1 s | 1563308138128 | 1563308142968 | 36 | 0 | 0 |
+| duplicated | 5 s | 1563308138128 | 1563308142968 | 36 | 0 | 0 |
+| jittered_5s | 1 s | 1563308298178 | 1563308303208 | 0 | 52 | 20 |
+| jittered_5s | 5 s | 1563308138128 | 1563308142968 | 0 | 0 | 0 |
+| gapped_6s | 1 s | 1563308138118 | 1563308142968 | 0 | 0 | 1 |
+| gapped_6s | 5 s | 1563308138118 | 1563308142968 | 0 | 0 | 1 |
+
+What the table shows: in-order and duplicated input recover the exact trigger times and
+drop the 36 duplicates; reversed input produces no triggers and counts 357 / 353 too-late
+chunks instead of corrupting the STA/LTA state; the 6 s gap resets the detector once and
+keeps the 30 s warm-up silent; jittered 5 s input with L = 1 s loses 52 chunks and resets
+20 times (triggers shift by ~160 ms), while L = 5 s waits and emits the clean pair. This
+is the sensitivity the spec asks us to study (experiment 2, Section 8.2).
+
+**Dev day `uc1-bounded-dev-day-a`** (2019-07-06 00:00–24:00 UTC, 5 stations, L = 1 s,
+scorer window set to the day):
+
+```bash
+.venv/bin/python course-assets-v1/scorer/scorer.py --export /tmp/uc1_export_day \
+  --assets course-assets-v1/data --run-id uc1-bounded-dev-day-a --uc 1 \
+  --start 2019-07-06T00:00:00Z --end 2019-07-07T00:00:00Z
+```
+
+`reports/data/uc1_scorer_devday.json`:
+
+```json
+"uc1": {"triggers": 5727, "picks": 5972, "matched": 2295,
+        "precision": 0.4007333682556312, "recall": 0.38429336905559275,
+        "trigger_minus_pick_ms": {"median": 100.0, "p95": 1639.2999999999997}},
+"station_health": {"rows": 7200, "duplicates": 0, "chunks_too_late": 0, "gap_seconds": 0.0}
+```
+
+The run wrote 11,454 trigger rows (5,727 `TRIGGER_ON` + 5,727 `TRIGGER_OFF`, all distinct
+`trigger_id`s) and 7,200 health rows (5 stations × 1,440 minutes, zero duplicates,
+zero too-late chunks and zero gap seconds on the canonical day). The reference STA/LTA
+rule (on 4.0 / off 1.5) fires about 1.9 times per analyst P pick on the
+dev stations, so the one-to-one ±2 s matching gives precision 0.40 and recall 0.38; the
+trigger latency is small (median +100 ms after the pick, p95 +1,639 ms), i.e. the
+detector is not late, it is over-sensitive — the rule was kept at the reference
+thresholds rather than tuned on the test day. (The scorer default window covers 14 days
+and, with the dev-day export only, includes the 56,484 picks of the whole archive; we
+quote the dev-day-window score, which is the run's window.) The same canonical day is
+replayed with a provenance row by `uc1-exp2-j0-l1` in Section 8.2 (identical 11,454
+rows).
+
+### 7.2 UC2 — Candidates and catalog matching (15 points)
+
+**Bounded dev day `uc2-bounded-dev-day-a`** (same window, same canonical triggers;
+default `seis.uc1.triggers` topic):
+
+```bash
+.venv/bin/python course-assets-v1/scorer/scorer.py --export /tmp/uc2_export_day \
+  --assets course-assets-v1/data --run-id uc2-bounded-dev-day-a --uc 2 \
+  --start 2019-07-06T00:00:00Z --end 2019-07-07T00:00:00Z
+```
+
+`reports/data/uc2_scorer_devday.json`:
+
+```json
+"uc2": {"candidates": 1858, "discarded_share": 0.6227125941872982,
+        "matched_rate": 0.9001426533523538, "false_candidates_per_day": 70.0,
+        "catalog_recall_m2_5_within_100km": 0.2644694533762058,
+        "group_matches_agreeing_with_official": 0.993660855784469,
+        "time_to_match_s": {"median": 58219.234, "p95": 479391.6079}}
+```
+
+Interpretation: 1,858 candidates were formed; 1,157 (62.3 %) never reached 4 stations and
+ended `DISCARDED`; of the 701 that reached `CONFIRMED`/`PENDING_VALIDATION`, 631 matched
+a catalog event (matched rate 0.900), leaving 70 unmatched candidates per day. 99.37 % of
+our matched pairs are identical to the scorer's official greedy matching (a handful of
+ties/rematches differ). The M≥2.5 catalog recall within 100 km is 0.264 — the reference
+detector simply misses many small aftershocks in the busy hour and the scorer counts
+all catalog events, not only the ones we could have detected. Time-to-match is computed
+by the scorer as the availability time of the matched catalog version minus the first
+trigger time: median 58,219 s (16.2 h), p95 479,392 s (5.5 days), because the catalog
+publishes many events hours or days after their origin; time-to-match is therefore a
+property of catalog lateness, not of our matching latency.
+
+Hive `candidates_pq` for the run (raw 5,146 rows / 1,858 distinct `candidate_id`s).
+Final state per candidate (rank order `PRELIMINARY < CONFIRMED < PENDING_VALIDATION < UNMATCHED < MATCHED < REVISED < DISCARDED`, highest `catalog_version` within a state) and the raw rows in the table:
+
+| final state | candidates | raw rows with that state in `candidates_pq` |
+|---|---|---|
+| DISCARDED | 1,157 | 1,157 (never reached 4 stations) |
+| UNMATCHED | 70 | 76 (70 final + 6 that were later matched) |
+| MATCHED | 6 | 631 (6 final + 625 later revised) |
+| REVISED | 625 | 913 (some candidates revised twice) |
+
+Raw state totals add up to the 5,146 rows: DISCARDED 1,157 + PRELIMINARY 967 +
+CONFIRMED 701 + PENDING_VALIDATION 701 + REVISED 913 + MATCHED 631 + UNMATCHED 76.
+
+**REVISED example** — candidate `c16b55fc26cddb2a3adda7a8d320d6bd3815e9ff4624d9da36cc6b412d30d5a7`
+(rows in `candidates_avro` / `candidates_pq`): `PRELIMINARY → CONFIRMED → PENDING_VALIDATION →
+MATCHED` (event `38456255`, version 1) `→ REVISED` (event `38456255`, version 2). The
+candidate with six rows, `8104bbec9d2b5be2fe1c35b6131b0057e58115ae6546eff44008a7451f1812f2`,
+shows a revision re-match: `MATCHED` 37490101 v1 → `REVISED` 38456287 v1 → `REVISED`
+38456287 v2 (all pairs within ±60 s of the revised event are re-matched, retracting the
+old match). In total 625 candidates end `REVISED`.
+
+**Late UNMATCHED → MATCHED example** — candidate
+`81ebbe92908ddefcc06b023adc2135c73f4cbc8859921600b37c21f5066583c8`, first trigger
+2019-07-06 00:03:59.528 UTC: `PRELIMINARY → CONFIRMED → PENDING_VALIDATION → UNMATCHED`
+(no catalog event within 24 h) `→ MATCHED` to catalog event `38456279` v1, whose
+`available_at` is 2019-07-07T04:00:34.794Z (origin 2019-07-06T00:03:56.350Z, M 1.34).
+Six candidates in the dev day have this sequence (events `38456279`, `38456711`,
+`38456887`, `38460127`, `38461471`, `38466855`; the last is published 2019-07-09
+15:14:50Z, almost three days after its origin).
+
+**Busy aftershock hour 03:00–04:00 UTC** (`03:00–04:00` on 2019-07-06, containing the
+M7.1 at 03:19:53 UTC): the catalog has 200 distinct events with origin in the hour (171
+with M≥2.5, 45 with M≥4, largest M7.1). The bounded run formed 77 candidates: 49
+`DISCARDED`, 27 `REVISED`, 1 `UNMATCHED`; the 27 matched candidates map to 27 distinct
+catalog events — one-to-one, no catalog event is used twice. Replay identity: the
+seeded jitter-0 run `uc2-exp2-j0-l1` gives the same 77 candidates, the same final
+states and the same 27 pairs in this hour (Section 8.2), and the live FT run
+`uc2-live-ft-m71-a` reproduces the bounded slice (Section 8.1).
+
+### 7.3 UC3 — Regional profiles and forecasting (15 points)
+
+**Independent check at the first live slot (2019-07-04 00:00 UTC).**
+`scripts/experiments/independent_uc3_check.py` is a pure-Python read of
+`catalog_feed.csv` that builds the latest-version map as of the slot (312,645 events)
+and counts events by `origin_time`; its output is saved in
+`reports/data/uc3_independent_check.txt`. The Hive query on `region_profiles_pq`
+(run `uc3-bounded-2017-2020-a`, slot `2019-07-04 00:00:00`) returns the same values
+(raw output `reports/data/uc3_hive_first_live_slot_three_cells.tsv`, rendered
+`reports/figures/hive_uc3_first_live_slot.png`):
+
+| region_cell | n_1d | n_7d | n_30d (independent) | n_30d (Hive) | n_m3_30d | max_mag_7d | hours_since_m3 | fault_km |
+|---|---|---|---|---|---|---|---|---|
+| `35.5_-118.0` | 0 | 1 | 3 | 3 | 0 | 1.61 | 8760.0 (capped) | 416.36 |
+| `33.5_-116.5` | 0 | 1 | 1 | 1 | 0 | 1.83 | 5694.719 | 329.33 |
+| `34.0_-118.0` | 0 | 10 | 95 | 95 | 3 | 3.02 | 147.154 | 474.83 |
+
+(The independent script also reports the cell's latest-version map size — 10,936 / 10,681 / 5,184 events for the three cells — and `rate_ratio_7d` from Hive: 0.525, 0.611, 10.871. Hive `predictions_pq` at the same slot gives 0.011609 / 0.023311 / 0.147979 with baselines 0.049819 / 0.046779 / 0.017936; raw output
+`reports/data/uc3_hive_first_live_slot_predictions.tsv`.)
+
+The first live slot is identical in the history run and in the feed runs
+(`uc3-bounded-feed-2019-a`, `uc3-live-feed-2019-a`), which both warm up from
+2019-06-04 with the full history map.
+
+**Revision fixtures.** `tests/test_uc3_profiles.py` replays the catalog fixtures
+against `catalog_fixtures_expected.json`:
+
+* `revision_m29_to_m31.csv`: v1 M2.9 becomes v2 M3.1; the event is counted once
+  (`n_30d = 1` at both slots), `n_1d = 1`, and `n_m3_30d` goes 0 → 1 at the 18:00 slot once
+  v2 is available — matching the expected deltas.
+* `revision_moves_cell.csv`: v1 in cell `35.0_-118.0` moves to `35.5_-118.0` at v2; the old
+  cell goes to 0 and the new cell to 1 for `n_1d` and `n_m3_30d`, matching the expected
+  per-cell values (`hours_since_m3 = 2.0`).
+* `duplicate_publication.csv`: the duplicate is dropped; `n_30d = n_m3_30d = 1` and the
+  `n_1d` delta equals the expected value.
+
+**Brier scores and calibration (mature labels only, `PENDING_LABEL` never counted as 0).**
+The bounded history backtest `uc3-bounded-2017-2020-a` replays 2017-01-01 → 2020-01-01
+(217,803 catalog messages, 657,600 rows, warm-up until 2018-01-01); the bounded and live
+feed runs cover the 14-day window 2019-07-04 → 2019-07-18 (7,840 non-warm-up rows each,
+warm-up 2019-06-04 → 2019-07-04). Official scorer output:
+
+| run_id | rows | Brier | Brier base rate | Brier skill |
+|---|---|---|---|---|
+| `uc3-bounded-2017-2020-a` 2018 | 204,400 | 0.0112446 | 0.0157940 | 0.28804 |
+| `uc3-bounded-2017-2020-a` 2019 | 204,400 | 0.0163915 | 0.0230384 | 0.28851 |
+| `uc3-bounded-feed-2019-a` 2019 | 7,840 | 0.0277391 | 0.0380554 | 0.27108 |
+| `uc3-live-feed-2019-a` 2019 | 7,840 | 0.0277391 | 0.0380554 | 0.27108 |
+
+(`reports/data/uc3_scorer_history.json`, `uc3_scorer_bounded_feed.json`,
+`uc3_scorer_live_feed.json`; `pending_label = 0` everywhere; the 2019 history score is
+over all 140 cells × 4 slots × 365 days, the feed score over the 56 live slots × 140
+cells.) The 10-bin calibration for 2019 (history, n = 204,400;
+`reports/data/uc3_calibration_2019.csv`, plot `reports/figures/uc3_calibration_2019.png`):
+
+| bin | n | mean forecast | observed |
+|---|---|---|---|
+| 0.0–0.1 | 199,116 | 0.0112 | 0.0129 |
+| 0.1–0.2 | 3,682 | 0.1410 | 0.1779 |
+| 0.2–0.3 | 692 | 0.2420 | 0.3728 |
+| 0.3–0.4 | 233 | 0.3426 | 0.6738 |
+| 0.4–0.5 | 91 | 0.4481 | 0.5275 |
+| 0.5–0.6 | 44 | 0.5391 | 0.4091 |
+| 0.6–0.7 | 50 | 0.6510 | 0.6200 |
+| 0.7–0.8 | 39 | 0.7464 | 0.5897 |
+| 0.8–0.9 | 43 | 0.8529 | 0.6279 |
+| 0.9–1.0 | 410 | 0.9908 | 0.9049 |
+
+The model is well calibrated in the dominant 0.0–0.1 bin and at the top, but
+under-confident in the 0.1–0.4 bins (observed much higher than forecast) and
+over-confident in the 0.6–0.9 bins (rare, small counts). The 2019 feed window
+calibration (from `uc3_scorer_bounded_feed.json`) shows the same shape: 7,665 rows in
+0.0–0.1 with 0.0082 forecast vs 0.0279 observed, 82 rows in 0.1–0.2 with 0.1559 vs
+0.0610.
+
+**Ridgecrest cell 35.5_-118.0, 4–17 July 2019** (`reports/data/uc3_ridgecrest_cell.csv`,
+plot `reports/figures/uc3_ridgecrest_cell.png`). What the model saw before each event:
+
+* *Before M6.4* (origin 2019-07-04 17:33:49 UTC; last slot before it is 12:00 UTC):
+  the cell looked quiet — `n_1d = 0`, `n_7d = 1` (M1.61), `n_m3_30d = 0`,
+  `hours_since_m3 = 8760` (capped), `rate_ratio_7d = 0.53`, forecast 0.0116 vs base rate
+  0.0498. The model had no precursory signal to see.
+* *After M6.4*: catalog version 1 (17:42:09 UTC, M6.59, lat 35.714, lon −117.452) places
+  the epicentre in the neighbouring cell `35.5_-117.5`; only version 2 (2019-07-05
+  03:18:02 UTC, M6.4, lat 35.705, lon −117.504) moves it into `35.5_-118.0`. The 18:00
+  slot already shows the aftershock swarm in the cell (`n_1d = 53`, `n_m3_30d = 27`,
+  `max_mag_7d = 4.61`, `rate_ratio_7d = 28.35`, forecast 0.9290); from 2019-07-05 00:00
+  the forecast is 1.0000 (n_1d = 466, n_m3_30d = 74, rate_ratio_7d = 245.2), and the
+  12:00 slot is the first with `max_mag_7d = 6.4` once v2 (available 03:18:02 UTC) is
+  visible.
+* *Before M7.1* (origin 2019-07-06 03:19:53 UTC; last slot 00:00 UTC): the model had
+  already been at 1.0000 for a day after M6.4: `n_1d = 654`, `n_7d = 1,149`,
+  `n_m3_30d = 110`, `max_mag_7d = 6.4`, `hours_since_m3 = 0.875`, `rate_ratio_7d = 603.26`.
+* *After M7.1*: the 06:00 slot shows `n_1d = 934`, `n_7d = 1,634`, `n_m3_30d = 424`,
+  `max_mag_7d = 7.12` (v1 published 03:28:48 UTC; v2 at 11:25:33 UTC changes magnitude to
+  7.1 and moves the epicentre slightly), `hours_since_m3 = 0.136`, forecast 1.0000.
+* *Pathology*: from 2019-07-08 12:00 the forecast decays (0.9971) although `n_7d` is
+  still 4,525; 2019-07-09 00:00 0.5055, 06:00 0.0501, 12:00 0.0129, 18:00 0.0003, 2019-07-10
+  00:00 0.000031, 06:00 0.000012 and ≤0.00004 from 2019-07-10 12:00 through 2019-07-13
+  00:00 (0.000672 at 2019-07-13 06:00), while `n_7d` keeps rising to 5,735 at 2019-07-11
+  12:00; then it recovers to 0.8965 at 2019-07-13 12:00, 0.9998 at 18:00 and 1.0 from
+  2019-07-14 06:00. The cause is the fitted `rate_ratio_7d` coefficient (−0.0348):
+  `rate_ratio_7d = n_7d / 1.905` for this cell, so the model's net dependence on `n_7d`
+  is negative (−0.0149 per event), the decaying `n_1d` term (+54.2 → +13.5) loses
+  against the negative `rate_ratio_7d` term (−77.9 → −96.0 on 2019-07-08 00:00 →
+  2019-07-10 00:00), and the forecast collapses even though `n_7d` is rising; it recovers
+  when the early aftershocks leave the 7-day window; we report this honestly as a model
+  limitation (Section 9). Note also that `max_mag_7d` drops to 4.9 at 2019-07-13 06:00
+  simply because the M7.1 origin leaves the 7-day window.
+
+**Bounded vs live feed reconciliation** (`reports/data/uc3_reconcile_predictions.json`):
+`uc3-bounded-feed-2019-a` and `uc3-live-feed-2019-a` each wrote 24,640 prediction rows
+(176 slots × 140 cells, of which 120 warm-up slots = 16,800 rows and 7,840 live rows);
+all logical keys are equal, `only_live = 0`, `only_bounded = 0`, and mismatches are 0 for
+features, prediction, baseline, alerted, is_warmup, model and dt; the 24,640
+`region_profiles_pq` rows per run are also equal. Details in Section 8.1.
