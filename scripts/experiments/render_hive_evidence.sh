@@ -26,6 +26,22 @@ WHERE run_id='uc3-bounded-2017-2020-a' AND slot_start = timestamp '2019-07-04 00
   "Expected from pure-Python independent_uc3_check.py: n_30d = 3 / 1 / 95 for 35.5_-118.0 / 33.5_-116.5 / 34.0_-118.0" \
   uc3_hive_first_live_slot_three_cells.tsv uc3_hive_first_live_slot_predictions.tsv
 
+render hive_uc1_uc2_dev_day.png \
+  "UC1 / UC2 canonical dev day 2019-07-06 — Hive counts (triggers_pq, station_health_pq, candidates_pq)" \
+  "SELECT run_id, kind, COUNT(*), COUNT(DISTINCT trigger_id) FROM triggers_pq WHERE run_id='uc1-bounded-dev-day-a' GROUP BY run_id, kind;
+SELECT run_id, COUNT(*), SUM(duplicates), SUM(chunks_too_late), SUM(gap_seconds) FROM station_health_pq WHERE run_id='uc1-bounded-dev-day-a' GROUP BY run_id;
+-- final state per candidate_id ordered by state rank DESC, catalog_version DESC
+SELECT state, COUNT(*) FROM ranked WHERE rn=1 AND run_id='uc2-bounded-dev-day-a' GROUP BY state;" \
+  "Runs uc1-bounded-dev-day-a and uc2-bounded-dev-day-a (bounded Parquet, Dev tier)" \
+  uc1_devday_hive.tsv uc2_devday_hive.tsv
+
+render hive_uc4_bounded.png \
+  "UC4 bounded dev day 2019-07-06 — predictions_pq and candidates_pq (Hive)" \
+  "SELECT run_id, model_version, COUNT(*) AS n_rows, SUM(alerted) AS n_alerts, AVG(prediction) AS mean_prediction, MIN(prediction), MAX(prediction) FROM predictions_pq WHERE run_id='uc4-bounded-dev-day-a' GROUP BY run_id, model_version;
+SELECT run_id, COUNT(*) AS n_rows, COUNT(DISTINCT candidate_id) AS n_candidates, COUNT(DISTINCT CASE WHEN state='DISCARDED' THEN candidate_id END) AS n_discarded FROM candidates_pq WHERE run_id='uc4-bounded-dev-day-a' GROUP BY run_id;" \
+  "Run uc4-bounded-dev-day-a (bounded Parquet; wall-clock columns are batch timing, not latency)" \
+  uc4_bounded_hive.tsv
+
 render hive_exp2_late_data.png \
   "Experiment 2 — late-data sensitivity (jitter 0/5 s x L 1 s/5 s)" \
   "SELECT run_id, kind, COUNT(*) AS n_rows, COUNT(DISTINCT trigger_id) AS n_ids FROM triggers_pq WHERE run_id IN (...) GROUP BY run_id, kind;
@@ -49,6 +65,13 @@ UNION ALL SELECT 'live', kind, COUNT(*), COUNT(DISTINCT trigger_id) FROM trigger
 -- candidates (UC2, UC4), predictions (UC4), forecasts/profiles (UC3): bounded vs live counts + distinct logical keys" \
   "Logical keys: trigger_id; candidate_id/state; (entity_id, event_ms). Duplicates are reconciled by key in Section 8.4" \
   exp4_uc1_live_bounded_triggers.tsv exp4_uc1_live_bounded_diff.tsv exp4_uc2_live_bounded_candidates.tsv exp4_uc2_live_bounded_final_states.tsv exp4_uc4_live_bounded_predictions.tsv exp4_uc3_live_bounded_predictions.tsv exp4_uc3_live_bounded_profiles.tsv
+
+render hive_exp5.png \
+  "Experiment 5 — UC1 bounded dev day at local[1], local[2], local[4] (Hive)" \
+  "SELECT run_id, COUNT(*), COUNT(DISTINCT trigger_id), SUM(CASE WHEN kind='TRIGGER_ON' THEN 1 ELSE 0 END) AS n_on, SUM(CASE WHEN kind='TRIGGER_OFF' THEN 1 ELSE 0 END) AS n_off FROM triggers_pq WHERE run_id IN ('uc1-exp5-par1','uc1-exp5-par2','uc1-exp5-par4') GROUP BY run_id ORDER BY run_id;
+SELECT run_id, run_kind, code_commit, replay_speed, start_time, end_time FROM experiment_runs WHERE run_id IN ('uc1-exp5-par1','uc1-exp5-par2','uc1-exp5-par4') ORDER BY run_id;" \
+  "All three runs must write identical trigger sets; only wall time differs (reports/data/exp5_parallelism.json)" \
+  exp5_hive.tsv
 
 render hive_experiment_runs.png \
   "Provenance — experiment_runs (Parquet, /seismic/bounded/experiment_runs)" \

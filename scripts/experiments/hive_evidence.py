@@ -286,6 +286,63 @@ def stage_exp4() -> None:
     )
 
 
+def stage_acceptance() -> None:
+    """Hive views of the canonical acceptance runs (UC1, UC2, UC4 bounded dev day)."""
+    save(
+        "uc1_devday_hive",
+        "SELECT run_id, kind, COUNT(*) AS n_rows, COUNT(DISTINCT trigger_id) AS n_ids, "
+        "COUNT(DISTINCT seed_id) AS n_seeds, ROUND(MAX(peak_ratio), 4) AS max_peak_ratio "
+        "FROM triggers_pq WHERE run_id='uc1-bounded-dev-day-a' GROUP BY run_id, kind ORDER BY kind;\n"
+        "SELECT run_id, COUNT(*) AS n_rows, "
+        "COUNT(DISTINCT CONCAT(seed_id, ':', CAST(minute_event_ms AS STRING))) AS n_station_minutes, "
+        "SUM(duplicates) AS sum_duplicates, SUM(chunks_too_late) AS sum_too_late, "
+        "ROUND(SUM(gap_seconds), 3) AS sum_gap_seconds "
+        "FROM station_health_pq WHERE run_id='uc1-bounded-dev-day-a' GROUP BY run_id;",
+        "acceptance",
+    )
+    state_case = (
+        "CASE state WHEN 'PRELIMINARY' THEN 0 WHEN 'CONFIRMED' THEN 1 WHEN 'PENDING_VALIDATION' THEN 2 "
+        "WHEN 'UNMATCHED' THEN 3 WHEN 'MATCHED' THEN 4 WHEN 'REVISED' THEN 5 WHEN 'DISCARDED' THEN 6 ELSE -1 END"
+    )
+    save(
+        "uc2_devday_hive",
+        "SELECT run_id, COUNT(*) AS n_rows, COUNT(DISTINCT candidate_id) AS n_candidates "
+        "FROM candidates_pq WHERE run_id='uc2-bounded-dev-day-a' GROUP BY run_id;\n"
+        f"WITH ranked AS (SELECT run_id, candidate_id, state, "
+        f"ROW_NUMBER() OVER (PARTITION BY run_id, candidate_id ORDER BY {state_case} DESC, COALESCE(catalog_version,0) DESC) AS rn "
+        f"FROM candidates_pq WHERE run_id='uc2-bounded-dev-day-a') "
+        f"SELECT state, COUNT(*) AS n_candidates FROM ranked WHERE rn=1 GROUP BY state ORDER BY state;",
+        "acceptance",
+    )
+    save(
+        "uc4_bounded_hive",
+        "SELECT run_id, model_name, model_version, COUNT(*) AS n_rows, COUNT(DISTINCT entity_id) AS n_entities, "
+        "SUM(CASE WHEN alerted THEN 1 ELSE 0 END) AS n_alerts, ROUND(AVG(prediction), 4) AS mean_prediction, "
+        "ROUND(MIN(prediction), 4) AS min_prediction, ROUND(MAX(prediction), 4) AS max_prediction "
+        "FROM predictions_pq WHERE run_id='uc4-bounded-dev-day-a' GROUP BY run_id, model_name, model_version;\n"
+        "SELECT run_id, COUNT(*) AS n_rows, COUNT(DISTINCT candidate_id) AS n_candidates, "
+        "COUNT(DISTINCT CASE WHEN state='DISCARDED' THEN candidate_id END) AS n_discarded_candidates, "
+        "COUNT(DISTINCT CASE WHEN catalog_event_id IS NOT NULL THEN candidate_id END) AS n_candidates_with_catalog_hit "
+        "FROM candidates_pq WHERE run_id='uc4-bounded-dev-day-a' GROUP BY run_id;",
+        "acceptance",
+    )
+
+
+def stage_exp5() -> None:
+    """Hive view of the UC1 parallelism runs (experiment 5)."""
+    runs = "('uc1-exp5-par1','uc1-exp5-par2','uc1-exp5-par4')"
+    save(
+        "exp5_hive",
+        f"SELECT run_id, COUNT(*) AS n_rows, COUNT(DISTINCT trigger_id) AS n_ids, "
+        f"SUM(CASE WHEN kind='TRIGGER_ON' THEN 1 ELSE 0 END) AS n_on, "
+        f"SUM(CASE WHEN kind='TRIGGER_OFF' THEN 1 ELSE 0 END) AS n_off "
+        f"FROM triggers_pq WHERE run_id IN {runs} GROUP BY run_id ORDER BY run_id;\n"
+        f"SELECT run_id, run_kind, code_commit, replay_speed, start_time, end_time "
+        f"FROM experiment_runs WHERE run_id IN {runs} ORDER BY run_id;",
+        "exp5",
+    )
+
+
 def stage_tables() -> None:
     """Row counts of all 16 Hive external tables + duplicate run_id check."""
     tables = [
@@ -406,6 +463,10 @@ def main() -> None:
         stage_exp3()
     if "exp4" in stages:
         stage_exp4()
+    if "acceptance" in stages:
+        stage_acceptance()
+    if "exp5" in stages:
+        stage_exp5()
     if "tables" in stages:
         stage_tables()
     if "ml" in stages:
