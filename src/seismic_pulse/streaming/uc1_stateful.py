@@ -6,6 +6,7 @@ This module adapts it to Spark's ``transformWithStateInPandas`` API:
 
 * keyed state is one ``ChannelState`` JSON blob per ``seed_id`` (plus a few
   wrapper fields such as the next timer deadline and a bounded-flush flag),
+  stored split across small ``ValueState`` chunks (see ``STATE_CHUNK_*``),
 * Spark's global event-time watermark (driven by the record ``event_time``
   column: chunk end for waveforms, ``event_ms`` for heartbeats) is fed to the
   core processor as synthetic heartbeat records,
@@ -75,6 +76,19 @@ RECORD_STATION_HEALTH = "station_health"
 RECORD_LATE_CHUNK = "late_chunk"
 
 _HEALTH_MINUTE_MS = 60_000
+
+# Spark 4.0.1's TransformWithStateInPandasStateServer reads a state-request
+# protobuf message with a single ``inputStream.read(messageBytes)`` call (fixed
+# upstream to ``readFully`` in 4.0.2).  For messages of 8 KiB or more the read
+# can return short and the zero-padded tail then breaks unpickling on the JVM
+# ("invalid pickle opcode: 0" on ValueState.update).  The UC1 JSON blob grows
+# with ``seen_starts`` (about 50 KB after one hour at one chunk per second), so
+# it is persisted in value states ``channel_state``, ``channel_state_1``, ...:
+# chunk 0 carries a ``"<count>:<first piece>"`` header, each piece is at most
+# STATE_CHUNK_CHARS characters, which keeps every request well below 8 KiB.
+STATE_NAME = "channel_state"
+STATE_CHUNK_STATES = 32
+STATE_CHUNK_CHARS = 3072
 
 
 def _field(name: str, data_type: Any) -> StructField:
@@ -158,12 +172,19 @@ class Uc1StatefulProcessor(StatefulProcessor):
             trigger_off_ratio=self.trigger_off_ratio,
         )
         self._handle: StatefulProcessorHandle | None = None
-        self._state: Any = None
+        self._states: list[Any] = []
+        self._chunk_counts: dict[str, int] = {}
 
     # ------------------------------------------------------------------ init
     def init(self, handle: StatefulProcessorHandle) -> None:
         self._handle = handle
-        self._state = handle.getValueState("channel_state", "value STRING")
+        self._states = [
+            handle.getValueState(
+                STATE_NAME if i == 0 else f"{STATE_NAME}_{i}", "value STRING"
+            )
+            for i in range(STATE_CHUNK_STATES)
+        ]
+        self._chunk_counts = {}
 
     # ------------------------------------------------------- watermark/timers
     def _core_watermark(self, timerValues: TimerValues) -> int:
@@ -195,11 +216,31 @@ class Uc1StatefulProcessor(StatefulProcessor):
         )
 
     def _load(self) -> tuple[ChannelState, bool, int | None] | None:
-        raw = self._state.get()
+        raw = self._states[0].get()
         if raw is None:
             return None
-        payload = json.loads(raw[0])
+        head = str(raw[0])
+        if head.startswith("{"):
+            # Single-blob layout (checkpoints written before state chunking).
+            text = head
+            count = 1
+        else:
+            count_str, sep, first = head.partition(":")
+            if not sep:
+                raise ValueError("corrupt UC1 state chunk header")
+            count = int(count_str)
+            if count < 1 or count > STATE_CHUNK_STATES:
+                raise ValueError(f"invalid UC1 state chunk count {count}")
+            parts = [first]
+            for i in range(1, count):
+                chunk = self._states[i].get()
+                if chunk is None:
+                    raise ValueError(f"missing UC1 state chunk {i} of {count}")
+                parts.append(str(chunk[0]))
+            text = "".join(parts)
+        payload = json.loads(text)
         state = ChannelState.from_dict(payload["channel"])
+        self._chunk_counts[state.seed_id] = count
         flushed = bool(payload.get("flushed", False))
         next_timer = payload.get("next_timer_ms")
         return state, flushed, (None if next_timer is None else int(next_timer))
@@ -215,7 +256,22 @@ class Uc1StatefulProcessor(StatefulProcessor):
             "flushed": bool(flushed),
             "next_timer_ms": next_timer_ms,
         }
-        self._state.update((json.dumps(blob, separators=(",", ":")),))
+        text = json.dumps(blob, separators=(",", ":"))
+        count = max(1, (len(text) + STATE_CHUNK_CHARS - 1) // STATE_CHUNK_CHARS)
+        if count > STATE_CHUNK_STATES:
+            raise RuntimeError(
+                f"UC1 state for {state.seed_id} needs {count} chunks "
+                f"({len(text)} chars); capacity is "
+                f"{STATE_CHUNK_STATES * STATE_CHUNK_CHARS} chars"
+            )
+        previous = self._chunk_counts.get(state.seed_id, count)
+        for i in range(count):
+            piece = text[i * STATE_CHUNK_CHARS : (i + 1) * STATE_CHUNK_CHARS]
+            value = f"{count}:{piece}" if i == 0 else piece
+            self._states[i].update((value,))
+        for i in range(count, previous):
+            self._states[i].clear()
+        self._chunk_counts[state.seed_id] = count
 
     def _next_deadline(self, state: ChannelState, flushed: bool) -> int | None:
         """Next deadline on the core event-time axis (unshifted)."""

@@ -493,3 +493,86 @@ def test_event_time_timer_fires_on_quiet_key(spark, tmp_path):
     )
     assert minute0 in minutes
     assert minute0 + 60_000 in minutes
+
+
+class _FakeValueState:
+    def __init__(self):
+        self.value = None
+        self.updates = 0
+
+    def get(self):
+        return self.value
+
+    def update(self, value):
+        self.value = tuple(value)
+        self.updates += 1
+
+    def clear(self):
+        self.value = None
+
+
+class _FakeHandle:
+    def __init__(self):
+        self.states = {}
+
+    def getValueState(self, name, schema):
+        state = self.states.get(name)
+        if state is None:
+            state = _FakeValueState()
+            self.states[name] = state
+        return state
+
+
+def _processor_with_fake_state():
+    processor = Uc1StatefulProcessor(
+        run_id="chunk-test", sensitivities={"CI.CLC..HHZ": 500000.0}
+    )
+    handle = _FakeHandle()
+    processor.init(handle)
+    return processor, handle
+
+
+def test_state_value_is_chunked_below_spark_message_limit():
+    processor, handle = _processor_with_fake_state()
+    state = ChannelState(seed_id="CI.CLC..HHZ", sensitivity=500000.0)
+    state.seen_starts = set(range(1_600_000_000_000, 1_600_000_000_000 + 900))
+    state.health_minute_ms = 1_600_000_020_000
+    processor._save(state, False, state.health_minute_ms + 60_000)
+
+    used = [s for s in handle.states.values() if s.value is not None]
+    assert len(used) > 1  # the JSON blob spans several value states
+    assert max(len(s.value[0]) for s in used) <= 3072 + 8
+    assert max(len(s.value[0]) for s in used) < 8192
+
+    loaded = processor._load()
+    assert loaded is not None
+    loaded_state, flushed, next_timer = loaded
+    assert loaded_state.to_dict() == state.to_dict()
+    assert flushed is False
+    assert next_timer == state.health_minute_ms + 60_000
+
+    # Shrinking the state clears the trailing chunks.
+    state.seen_starts = {1_600_000_000_000}
+    processor._save(state, True, None)
+    used = [s for s in handle.states.values() if s.value is not None]
+    assert len(used) == 1
+    loaded_state, flushed, next_timer = processor._load()
+    assert loaded_state.to_dict() == state.to_dict()
+    assert flushed is True
+    assert next_timer is None
+
+
+def test_state_accepts_legacy_single_blob_and_rejects_oversize():
+    processor, handle = _processor_with_fake_state()
+    state = ChannelState(seed_id="CI.CLC..HHZ", sensitivity=500000.0)
+    legacy = json.dumps(
+        {"channel": state.to_dict(), "flushed": False, "next_timer_ms": 7}
+    )
+    handle.states["channel_state"].value = (legacy,)
+    loaded_state, flushed, next_timer = processor._load()
+    assert loaded_state.to_dict() == state.to_dict()
+    assert (flushed, next_timer) == (False, 7)
+
+    state.seen_starts = set(range(1_600_000_000_000, 1_600_000_000_000 + 8000))
+    with pytest.raises(RuntimeError):
+        processor._save(state, False, None)
