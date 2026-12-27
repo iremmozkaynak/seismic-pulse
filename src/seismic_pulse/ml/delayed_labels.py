@@ -205,9 +205,13 @@ def build_uc3_label_observations(
     final_events = final_catalog_versions(catalog).withColumn(
         "cell", cell_id_expr("lat", "lon")
     )
-    qualifying = final_events.filter(
-        (F.col("magnitude") >= F.lit(3.0)) & F.col("cell").isNotNull()
-    ).select(F.col("cell").alias("entity_id"), F.col("origin_ms").distinct())
+    qualifying = (
+        final_events.filter(
+            (F.col("magnitude") >= F.lit(3.0)) & F.col("cell").isNotNull()
+        )
+        .select(F.col("cell").alias("entity_id"), F.col("origin_ms"))
+        .distinct()
+    )
 
     keys = pred_keys.select("model_name", "entity_id", "event_ms").distinct()
     hits = (
