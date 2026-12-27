@@ -1,0 +1,86 @@
+{
+  "model_name": "eew_magnitude",
+  "model_version": "v2",
+  "type": "linear",
+  "feature_version": "uc4_v2",
+  "features": [
+    "mean_log_pd",
+    "mean_tau_c",
+    "mean_log_dist",
+    "max_log_pd"
+  ],
+  "coefficients": {
+    "intercept": 5.154768733033727,
+    "mean_log_pd": 0.6275527083888075,
+    "mean_tau_c": 0.049326826417117574,
+    "mean_log_dist": 0.8586390609501505,
+    "max_log_pd": -0.031578890873813395
+  },
+  "alert_threshold": 4.0,
+  "target": "catalog magnitude",
+  "trained_at_ms": 1798289922611,
+  "train_window": {
+    "start_year": 2010,
+    "end_year": 2018,
+    "rows": 438
+  },
+  "validation_window": {
+    "start_year": 2018,
+    "end_year": 2019,
+    "rows": 32
+  },
+  "training": {
+    "engine": "spark.ml.regression.LinearRegression",
+    "reg_param": 0.0,
+    "max_iter": 100,
+    "run_id": "uc4-train-v2-a",
+    "lateness_ms": 1000,
+    "feature_version": "uc4_v2",
+    "trigger_on_ratio": 3.5,
+    "trigger_off_ratio": 1.5
+  },
+  "defaults": {
+    "max_log_pd": -4.0
+  },
+  "v2_changes": {
+    "detector_rule": "STA/LTA TRIGGER_ON ratio 4.0 -> 3.5",
+    "new_feature": "max_log_pd",
+    "default": {
+      "max_log_pd": -4.0
+    }
+  },
+  "metrics": {
+    "train_2010_2017": {
+      "rows": 438,
+      "mae": 0.22005205695758415,
+      "median_abs_error": 0.17403146219198784,
+      "rmse": 0.2822815277338581,
+      "alerts": 1,
+      "hits": 1,
+      "misses": 11,
+      "false_alarms": 0,
+      "true_negatives": 426,
+      "mean_prediction": 2.9510958904109623,
+      "mean_magnitude": 2.951095890410958,
+      "mean_error_magnitude_minus_prediction": -2.2245016584726882e-15,
+      "mae_magnitude_ge_5": null,
+      "alert_threshold": 4.0
+    },
+    "validation_2018": {
+      "rows": 32,
+      "mae": 0.2230730033070461,
+      "median_abs_error": 0.18818071703106565,
+      "rmse": 0.28138585311205394,
+      "alerts": 0,
+      "hits": 0,
+      "misses": 1,
+      "false_alarms": 0,
+      "true_negatives": 31,
+      "mean_prediction": 2.941649191098285,
+      "mean_magnitude": 2.95375,
+      "mean_error_magnitude_minus_prediction": 0.012100808901714735,
+      "mae_magnitude_ge_5": null,
+      "alert_threshold": 4.0
+    }
+  }
+}

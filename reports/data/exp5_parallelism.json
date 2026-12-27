@@ -1,0 +1,26 @@
+{
+ "1": {
+  "wall_s": 230.71,
+  "job_elapsed_s": 207.9,
+  "sink_batches": 2,
+  "trigger_rows_written": 11454,
+  "station_health_rows_written": 7200,
+  "non_zero_sink_batches": 2
+ },
+ "2": {
+  "wall_s": 144.43,
+  "job_elapsed_s": 123.5,
+  "sink_batches": 2,
+  "trigger_rows_written": 11454,
+  "station_health_rows_written": 7200,
+  "non_zero_sink_batches": 2
+ },
+ "4": {
+  "wall_s": 127.59,
+  "job_elapsed_s": 106.0,
+  "sink_batches": 2,
+  "trigger_rows_written": 11454,
+  "station_health_rows_written": 7200,
+  "non_zero_sink_batches": 2
+ }
+}

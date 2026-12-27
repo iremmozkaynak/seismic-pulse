@@ -906,3 +906,263 @@ plot `reports/figures/uc3_ridgecrest_cell.png`). What the model saw before each 
 all logical keys are equal, `only_live = 0`, `only_bounded = 0`, and mismatches are 0 for
 features, prediction, baseline, alerted, is_warmup, model and dt; the 24,640
 `region_profiles_pq` rows per run are also equal. Details in Section 8.1.
+
+### 7.4 UC4 — Early magnitude and alert latency (10 points)
+
+**Training `uc4-train-v1-a` (2010–2018).** `uc4_train` replays each catalog event's
+training window (all stations available in that year) through the same UC1 detector and
+UC2 association code as the streaming job, keeps the first `PRELIMINARY` candidate and
+computes `mean_log_pd`, `mean_tau_c` (mean over the first three stations in trigger order
+of `log10(Pd)` and τc over the 3 s window from each station's own trigger) and
+`mean_log_dist` (mean `log10(1+d)` of the distances from station 1 to stations 2 and 3).
+Picks are used only to confirm the P phase within ±1 s. 492 events give 8,092
+event–station–year index rows (7,962 ok, 115 `no_file`, 10 `unreadable`, 5 `gap`) and 472
+feature rows; 20 events are excluded and listed with magnitude, reason and station in
+`reports/data/uc4_training_exclusions.json` (all magnitudes 2.5–3.74, none ≥ 4):
+
+| reason | events | details (event id, magnitude, station) |
+|---|---|---|
+| `incomplete_3s_window` | 8 | `CI.SLA..HHZ` ×3 (10528013 M3.53, 14595164 M3.11, 14886020 M3.74), `CI.LRL..HHZ` (14889484 M3.28), `CI.JRC2..HHZ` (36998159 M3.54), `CI.CLC..HHZ` (37217960 M2.54), `CI.WHF..HHZ` (37238128 M3.03), `CI.WRC2..HHZ` (37520472 M2.87) |
+| `no_matching_preliminary_candidate` | 8 | 10542597 M2.6, 10545077 M2.74, 14889492 M3.03, 28213759 M2.6, 15472225 M3.01, 37136796 M2.66, 37137916 M2.55, 37535048 M2.72 |
+| `fewer_than_3_usable_stations` | 3 | 25277759 M2.53 (2 usable), 25301759 M2.5 (1), 37345248 M2.58 (0 usable; 10 stations unreadable that year) |
+| `no_preliminary_candidate` | 1 | 15118777 M2.67 |
+
+Split by year: 440 train (2010–2017) / 32 validation (2018).
+`configs/models/eew_magnitude_v1.json`: M̂ = 5.08743 + 0.58760·mean_log_pd +
+0.08172·mean_tau_c + 0.84587·mean_log_dist, alert if M̂ ≥ 4.0. Train MAE 0.2160
+(median 0.1666, RMSE 0.2757); **2018 validation MAE 0.2295** (median 0.1987, RMSE
+0.2773); at the 4.0 threshold 1 hit / 11 misses / 0 false alarms in training (12 events
+≥ 4) and 0 alerts on the 32 validation rows (1 miss, 31 true negatives). The training
+labels cover M 2.5–4.45 (13 events ≥ 4, none ≥ 6), so large-magnitude extrapolation is
+weak by construction.
+
+**Bounded dev day `uc4-bounded-dev-day-a`** (2019-07-06 00:00–24:00 UTC, 5 dev stations,
+L = 1 s, 49 micro-batches, 1,136.8 s; provenance `code_commit=4e59bae`). Scorer
+`reports/data/uc4_scorer_bounded_dev_day.json`, `uc4.v1` block (the `uc2` block printed
+in that export describes UC4's internal candidates, which never match the catalog — the
+UC2 score is the one of `uc2-bounded-dev-day-a`, Section 7.2):
+
+```json
+"uc4": {"v1": {"predictions": 965, "mae_magnitude": 0.44727332037243084,
+  "hits": 12, "misses": 60, "false_alarms": 5,
+  "scoring_latency_ms": {"median": 16687.0, "p95": 18765.8},
+  "end_to_end_latency_ms": {"median": 16689.0, "p95": 18777.2}}}
+```
+
+Interpretation: 965 predictions on 965 distinct candidates (17 alerted; 630 candidates
+matched to catalog events, 265 predictions belong to candidates that ended `DISCARDED`).
+MAE 0.447; 12 hits against the 72 catalog events of M ≥ 4 in the day, 60 misses, 5 false
+alarms. Signed error (`magnitude − prediction`) on matched predictions: mean +0.363,
+median +0.336 (the model over-predicts small events slightly); on the 21 matched
+events with M ≥ 4 the mean signed error is −0.5535 and 20 of 21 are underestimated. The
+largest events: M7.1 `38457511` → 4.773 (alerted, signed error −2.327), M5.44 `38457847` →
+4.834 (largest prediction of the day), M5.5 `38457687` → 4.456 (alerted), M4.97 `38457487`
+→ 4.469 (alerted). The latency columns of this bounded export (median 16.7 s) are the
+wall-clock of batch processing of an 8-hour chunk — batch timing, not latency evidence;
+only the `--speed 1` runs below measure latency.
+
+**M7.1 speed-1 live window `uc4-live-speed1-m71-c`** (2019-07-06 02:45–03:45 UTC; 61,200
+chunks on 12 partitions; `--trigger-interval "1 second"`, `--run-seconds 3730`; start
+offsets 95,860 (×8 partitions) / 191,720 (×3) / 287,580 (×1) → end 99,460 (×8) / 198,920
+(×3) / 298,380 (×1), snapshots in `reports/data/uc4_live_m71_c_offsets.json`; provenance
+start 2026-12-25 08:35:41.818, end 09:37:51.943 DB session time (wall clock
+11:35:36–12:37:59 UTC), `replay_offset_ms=235817440809`, `replay_speed=1`,
+`code_commit=03bb7cd`). Scorer
+`reports/data/uc4_scorer_live_m71_c.json`, `uc4.v1` block:
+
+```json
+"uc4": {"v1": {"predictions": 39, "mae_magnitude": 0.5548183901005845,
+  "hits": 5, "misses": 35, "false_alarms": 4,
+  "scoring_latency_ms": {"median": 8.0, "p95": 13.800000000000011},
+  "end_to_end_latency_ms": {"median": 3662.0, "p95": 4350.400000000001},
+  "lead_time_s": {"M7.1 38457511": {"Ridgecrest": -6.66, "Trona": -5.93,
+    "Barstow": 19.49, "Bakersfield": 26.66, "Lancaster": 25.18,
+    "San Bernardino": 41.26, "Los Angeles": 44.95, "Las Vegas": 52.34}}}}
+```
+
+* **Predictions and alert quality.** 39 predictions on 73 final candidates (46
+  `DISCARDED`, 27 reached 4 stations), 9 alerted, 25 matched predictions, 12 predictions
+  on candidates that ended `DISCARDED` (= false-alarm candidates by the scorer's rule).
+  MAE **0.5548** on the 25 matched predictions; **hits 5, misses 35, false alarms 4**
+  against the 40 catalog M ≥ 4 events with origin in the hour (the hour contains the M7.1
+  and a dense aftershock sequence). Signed error on matched predictions: mean +0.204,
+  median +0.237; of the 6 matched M ≥ 4 events 5 are underestimated (mean −0.657): M7.1
+  −2.327, 4.97 −0.501, 4.84 −0.587, 4.35 −0.180, 4.09 −0.402, 4.01 +0.058.
+* **Latency.** Scoring latency `emitted_wall_ms − ready_wall_ms`: n = 39, min 6 ms,
+  median **8 ms**, p90 12 ms, p95 **13.8 ms**, p99 22.9 ms, max 24 ms, mean 9.5 ms.
+  End-to-end latency `emitted_wall_ms − third_chunk_arrival_wall_ms`: min 3,466 ms, median
+  **3,662 ms**, p90 4,032 ms, p95 **4,350 ms**, p99 4,827 ms, max 5,028 ms, mean 3,754 ms.
+* **Lead time (speed 1 only).** The M7.1 candidate
+  `cd125668fff6b9f3d301965c9434e915d504dbb4256980b002fdd8718aaa0e40` (prediction 4.773,
+  alerted) was emitted at `emitted_wall_ms` → `alert_event_ms = 1562383205234`
+  (2019-07-06 03:20:05.234 UTC), 12.19 s after the catalog origin 03:19:53.040 UTC,
+  using `replay_offset_ms = 235817440809`. S-wave arrival at 3.5 km/s from the catalog
+  hypocentre gives the lead times below (negative = the alert arrives after S shaking
+  starts, i.e. the city is in the blind zone):
+
+| city | lead time (s) | | city | lead time (s) |
+|---|---|---|---|---|
+| Ridgecrest | **−6.66** (blind zone) | | San Bernardino | +41.26 |
+| Trona | **−5.93** (blind zone) | | Los Angeles | +44.95 |
+| Barstow | +19.49 | | Bakersfield | +26.66 |
+| Lancaster | +25.18 | | Las Vegas | +52.34 |
+
+**M6.4 speed-1 live window `uc4-live-speed1-m64-a`** (2019-07-04 17:00–18:00 UTC; M6.4
+origin 2019-07-04T17:33:49 UTC; 61,200 chunks on 12 partitions; `--trigger-interval
+"1 second"`, `--run-seconds 3740`; start offsets 99,460 (×8 partitions) / 198,920 (×3) /
+298,380 (×1) → end 103,060 (×8) / 206,120 (×3) / 309,180 (×1), snapshots in
+`reports/data/uc4_live_m64_a_offsets.json`; provenance start 2026-12-26 08:25:14.580,
+end 09:27:34.824 DB session time (wall clock 11:25:09–12:27:39 UTC),
+`replay_offset_ms=236024713652`, `replay_speed=1`, `code_commit=03bb7cd`, 716 sink
+batches). Scorer `reports/data/uc4_scorer_live_m64_a.json`, `uc4.v1` block:
+
+```json
+"uc4": {"v1": {"predictions": 24, "mae_magnitude": 0.4298815831294282,
+  "hits": 1, "misses": 4, "false_alarms": 0,
+  "scoring_latency_ms": {"median": 7.5, "p95": 11.849999999999998},
+  "end_to_end_latency_ms": {"median": 3696.0, "p95": 4082.7},
+  "lead_time_s": {"M6.4 38443183": {"Ridgecrest": -8.32, "Trona": -9.31,
+    "Barstow": 14.6, "Bakersfield": 26.47, "Lancaster": 22.42,
+    "San Bernardino": 36.93, "Los Angeles": 41.82, "Las Vegas": 48.46}}}}
+```
+
+* **Predictions and alert quality.** 24 predictions on 39 final candidates (21
+  `DISCARDED`, 18 reached 4 stations), 1 alerted, 17 matched predictions, 6 predictions
+  on candidates that ended `DISCARDED`. MAE **0.4299** on the 17 matched predictions;
+  **hits 1, misses 4, false alarms 0** against the 5 catalog M ≥ 4 events within 100 km
+  of the Ridgecrest reference point with origin in the hour. Signed error on matched
+  predictions: mean +0.097, median −0.018. Both matched M ≥ 4 events are underestimated
+  (mean −0.911): M6.4 `38443183` is predicted **4.856** (signed error −1.544, alerted;
+  candidate `7842910057aee2264149f2c3deace5e1fd9e78faf17abb681252932f5e60cc95`), M4.13
+  `38443231` → 3.852 (not alerted, −0.278). Top predictions: 4.856 (M6.4), 3.852
+  (M4.13), 3.757 (M3.98), 3.716 (M3.8), 3.686 (unmatched candidate).
+* **Latency.** Scoring latency `emitted_wall_ms − ready_wall_ms`: n = 24, min 5 ms,
+  median **7.5 ms**, p90 11 ms, p95 **11.85 ms**, p99 14.3 ms, max 15 ms, mean 8.04 ms.
+  End-to-end latency `emitted_wall_ms − third_chunk_arrival_wall_ms`: min 3,514 ms,
+  median **3,696 ms**, p90 4,062 ms, p95 **4,083 ms**, p99 4,211 ms, max 4,248 ms, mean
+  3,754 ms.
+* **Lead time (speed 1 only).** The M6.4 candidate
+  `7842910057aee2264149f2c3deace5e1fd9e78faf17abb681252932f5e60cc95` (prediction 4.856,
+  alerted) was emitted at `emitted_wall_ms` → `alert_event_ms = 1562261643192`
+  (2019-07-04 17:34:03.192 UTC), 14.19 s after the catalog origin 17:33:49.000 UTC,
+  using `replay_offset_ms = 236024713652`. Lead times from the catalog hypocentre
+  (negative = the alert arrives after S shaking starts, i.e. blind zone):
+
+| city | lead time (s) | | city | lead time (s) |
+|---|---|---|---|---|
+| Ridgecrest | **−8.32** (blind zone) | | San Bernardino | +36.93 |
+| Trona | **−9.31** (blind zone) | | Los Angeles | +41.82 |
+| Barstow | +14.60 | | Bakersfield | +26.47 |
+| Lancaster | +22.42 | | Las Vegas | +48.46 |
+
+**Latency budget (3 s window, up to 2 s chunking, L, processing).** The stages are:
+(i) the 3 s P window itself — the trigger of the third station plus 3,000 ms; (ii) the
+chunk grid — chunks are 2 s of samples sent on a 2 s grid when their end time is reached,
+so the chunk that completes the window can arrive up to ~2 s after the window end;
+(iii) the allowed lateness L — the reorder buffer releases a chunk only when event time
+has passed its end plus L, so the window can be closed and scored no earlier than L after
+its last sample (`--lateness-ms 1000` in both speed-1 windows); (iv) micro-batch
+scheduling and processing — Spark triggers every 1 s but a Python batch takes several
+seconds on this laptop (the log shows "Current batch is falling behind ... spent 4–7 s"),
+so a chunk arriving just after a batch starts waits ~one batch cadence before the batch
+that marks the window ready, and scoring itself (`emitted − ready`) is ~8 ms median.
+Measured for L = 1 s in the M7.1 window: end-to-end median 3,662 ms and p95 4,350 ms,
+i.e. dominated by the micro-batch cadence (≈ 0–5 s) with the event-time conditions
+(2 s chunk grid + 1 s lateness) fitting inside that wait; scoring latency 8 ms median /
+13.8 ms p95. For L = 5 s no speed-1 window was replayed within the project time budget;
+the same pipeline adds exactly 4 s of lateness before a window can close, so the
+expected end-to-end budget is median ≈ 7.7 s and p95 ≈ 8.4 s (estimate, not a
+measurement; same 3 s window, 2 s chunking and processing terms).
+
+### 7.5 The shared ML platform
+
+* **One model format and one scoring function.** Both models are JSON files with
+  `model_name`, `model_version`, `type`, `feature_version`, `features`, `coefficients`
+  (plus optional `defaults`, `alert_threshold`, `climatology`, `metrics`), scored only by
+  `seismic_pulse.ml.model.score_model` / `score_rows` (Section 6.1): `forecast_m3_7d`
+  v1 (`logistic`, 9 features + intercept, Brier metrics), `eew_magnitude` v1 (`linear`,
+  3 features + intercept, `alert_threshold` 4.0) and `eew_magnitude` v2
+  (`feature_version=uc4_v2`, adds `max_log_pd` with `defaults.max_log_pd = -4.0`). The
+  same `score_rows` is called by `uc3_job`, `uc4_job`, `uc3_train`, `uc4_train` and the
+  tests; there is no second scoring implementation.
+* **Shared tables** (Hive, `/seismic/ml/`): `training_sets` (partitioned `model_name,
+  feature_version, split`), `model_registry`, `model_labels`, `model_evaluations`
+  (`reports/data/ml_registry.tsv`, `ml_training_sets_counts.tsv`,
+  `reports/figures/hive_ml_platform.png`). The Hive registry now has three rows:
+
+  | model | version | type | feature_version | run_id | train / val rows | Brier (train / val / test) |
+  |---|---|---|---|---|---|---|
+  | `forecast_m3_7d` | v1 | logistic | `uc3_v1` | `uc3-train-v1-a` | 3,682,000 / 204,400 | 0.014185 / 0.011245 / 0.016391 |
+  | `eew_magnitude` | v1 | linear | `uc4_v1` | `uc4-train-v1-a` | 440 / 32 | — |
+  | `eew_magnitude` | v2 | linear | `uc4_v2` | `uc4-train-v2-a` | 438 / 32 | — |
+
+  `training_sets` (`ml_training_sets_counts.tsv`) has seven partitions and no pending
+  labels: `forecast_m3_7d / uc3_v1` train 3,682,000 (mean label 0.015784), validation
+  204,400 (0.01157), test 204,400 (0.020377); `eew_magnitude / uc4_v1` train 440
+  (0.027273), validation 32 (0.03125); `eew_magnitude / uc4_v2` train 438 (0.027397),
+  validation 32 (0.03125). `model_labels` holds 622,386 rows and `model_evaluations`
+  663,861 rows from the join below.
+* **Delayed-label join `ml-delayed-label-join-a`** (one bounded Spark job for both
+  models, Section 6.5; evaluated over `uc3-bounded-2017-2020-a`,
+  `uc3-bounded-feed-2019-a`, `uc3-live-feed-2019-a`, `uc4-bounded-dev-day-a`,
+  `uc4-live-speed1-m71-c`, `uc4-live-speed1-m64-a`). Summary
+  `reports/data/ml_delayed_label_join.json`, `code_commit=30abac9`, 178.4 s,
+  `ml-delayed-label-join-a`):
+
+  * **Inputs and outputs.** 671,348 prediction rows from six runs (three UC3:
+    `uc3-bounded-2017-2020-a`, `uc3-bounded-feed-2019-a`, `uc3-live-feed-2019-a`; three
+    UC4: `uc4-bounded-dev-day-a`, `uc4-live-speed1-m71-c`, `uc4-live-speed1-m64-a`);
+    622,436 label observation rows → **622,386 `model_labels` rows** and **663,861
+    `model_evaluations` rows**. UC3 prediction rows total 670,320 (621,040 in
+    `uc3-bounded-2017-2020-a` + 24,640 in each 14-day feed run) and UC4 1,028 (965 + 39
+    + 24). `model_labels`: `forecast_m3_7d` 621,040 rows (613,200 mature + 7,840
+    `PENDING_LABEL` — the final 14 days of the 2017–2020 history run, whose
+    `t + 14 d` label cutoff is after `as_of_ms = 1579046209715` = 2020-01-15 00:36:50
+    UTC; both 2019 feed runs are fully mature), `eew_magnitude` 1,346 `MATURE` rows
+    over 648 keys. Evaluations: `forecast_m3_7d` `label_arrived` 662,480
+    rows (613,200 + 24,640 + 24,640); `eew_magnitude` `label_arrived` 672 and
+    `label_changed` 709 rows.
+  * **UC4 label matching and revisions.** 1,969 final candidates across the three UC4
+    runs (745 non-discarded candidates usable for matching), 672 matched candidates
+    (630 bounded dev day, 25 M7.1-c, 17 M6.4-a), 648 distinct prediction keys with a
+    label and 672 prediction rows with a mature label. `eew_magnitude` final-label
+    metrics: MAE 0.4508, MSE 0.3327 over those 672 rows. The 709 `label_changed`
+    evaluations cover 647 distinct `(run_id, entity_id)` pairs: the first catalog
+    version gives the initial magnitude (`label_arrived`) and each later revision with
+    a different magnitude emits another evaluation carrying the previous value and
+    both label versions (e.g. candidate `c16b55…` prediction 2.2057: 0.9 (v1) → 1.15
+    (v2); `46440e…` 1.05 → 1.28 → 1.19 over v1 → v2 → v3). This is the delayed-label
+    history the single join exists to expose; it does not rewrite earlier evaluations.
+  * **UC3 final-label metrics.** `forecast_m3_7d` receives 662,480 `label_arrived`
+    evaluations (613,200 from the history run, 24,640 each from the bounded and live
+    2019 feed runs); final mature-label MSE 0.013991 vs baseline MSE 0.018869
+    (MAE 0.02623). The 7,840 `PENDING_LABEL` history keys are kept in `model_labels`
+    with `label = NULL` and `label_available_ms = NULL` and are not scored.
+* **Hive view of the join** (`reports/data/ml_labels_by_model.tsv`,
+  `ml_evaluations_by_model.tsv`, `ml_evaluations_by_run.tsv`,
+  `ml_label_changed_examples.tsv`; rendered `hive_ml_platform.png`):
+
+  * `ml_registry`: 3 rows (table above); `ml_training_sets_counts`: the seven
+    partitions above, all `n_pending = 0`.
+  * `ml_labels_by_model`: `eew_magnitude` `MATURE/catalog_feed` 1,346 rows over 648
+    keys; `forecast_m3_7d` `MATURE/catalog_feed_final` 613,200 rows over 613,200 keys
+    and `PENDING_LABEL/catalog_feed_final` 7,840 rows over 7,840 keys.
+  * `ml_evaluations_by_model`: `eew_magnitude v1` `label_arrived` 672 rows / 3 runs /
+    672 keys / avg squared error 0.366648; `label_changed` 709 rows / 3 runs / 647
+    keys / avg squared error 0.334246 (baseline column null: UC4 has no baseline
+    prediction); `forecast_m3_7d v1` `label_arrived` 662,480 rows / 3 runs / avg
+    squared error 0.013991 / avg baseline squared error 0.018869. (`n_keys` in this
+    TSV counts distinct `run_id:entity_id`, i.e. 140 cells × 3 UC3 runs = 420; a
+    tighter key would include `event_ms`.)
+  * `ml_evaluations_by_run`: UC4 bounded dev day 630 `label_arrived` / 665
+    `label_changed` (avg SE 0.354316 / 0.323079); M6.4-a 17 / 18 (0.458480 /
+    0.397408); M7.1-c 25 / 26 (0.614983 / 0.576141); UC3 history 613,200; bounded feed
+    24,640; live feed 24,640 (avg SE 0.023215 each).
+  * `ml_label_changed_examples` (25 rows): the first rows are dev-day candidates with
+    v1 → v2 changes such as 0.90 → 1.15, 1.69 → 1.61, 0.51 → 0.61, and two candidates
+    with three versions (1.05 → 1.28 → 1.19, 1.21 → 1.32 → 1.11), each carrying
+    `previous_label`, `label_version_before/after` and `label_available_ms`.
+* **v2 and reprocessing** are exercised by experiment 3 (Section 8.3): training v2
+  writes `training_sets/.../feature_version=uc4_v2/...` and a `model_registry` row for
+  `eew_magnitude` v2, the old v1 rows stay readable with `max_log_pd = NULL`, and the
+  new model/rule versions are selected per run without rewriting old partitions.

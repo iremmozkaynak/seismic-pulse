@@ -1,0 +1,24 @@
+run_id	track	run_kind	assets_version	code_commit	rule_version	feature_version	model_versions	replay_speed	replay_offset_ms	reorder_lateness_ms	start_time	end_time
+uc3-train-v1-a	A	train	sim-1 seed=20261027 events=369954 rows=797911	7051c25	v1	uc3_v1	forecast_m3_7d:v1	NULL	NULL	NULL	2026-12-23 08:42:21.669907	2026-12-23 08:48:20.781256
+uc3-bounded-2017-2020-a	A	bounded	sim-1 seed=20261027 events=369954 rows=797911	bce2466	v1	uc3_v1	forecast_m3_7d:v1	max	NULL	NULL	2026-12-23 08:55:11.872283	2026-12-23 09:00:11.88429
+uc3-bounded-feed-2019-a	A	bounded	sim-1 seed=20261027 events=369954 rows=797911	e9c7768	v1	uc3_v1	forecast_m3_7d:v1	max	NULL	NULL	2026-12-23 09:25:36.352821	2026-12-23 09:26:40.754761
+uc3-live-feed-2019-a	A	live	sim-1 seed=20261027 events=369954 rows=797911	e9c7768	v1	uc3_v1	forecast_m3_7d:v1	60	NULL	NULL	2026-12-23 09:29:03.354254	2026-12-23 09:31:33.553
+uc4-train-v1-a	A	train	sim-1 seed=20261027 events=369954 rows=797911	e9c7768	v1	uc4_v1	eew_magnitude:v1	NULL	NULL	NULL	2026-12-23 09:59:47.608775	2026-12-23 10:00:45.01563
+uc4-bounded-dev-day-a	A	bounded	sim-1 seed=20261027 events=369954 rows=797911	4e59bae	v1	uc4_v1	eew_magnitude:v1	NULL	NULL	1000	2026-12-23 10:23:03.461503	2026-12-23 10:42:00.303745
+uc4-live-speed1-m71-c	A	live	sim-1 seed=20261027 events=369954 rows=797911	03bb7cd	v1	uc4_v1	eew_magnitude:v1	1	235817440809	1000	2026-12-25 08:35:41.818006	2026-12-25 09:37:51.943328
+uc4-live-speed1-m64-a	A	live	sim-1 seed=20261027 events=369954 rows=797911	03bb7cd	v1	uc4_v1	eew_magnitude:v1	1	236024713652	1000	2026-12-26 08:25:14.580079	2026-12-26 09:27:34.82369
+uc1-exp2-j0-l1	A	bounded	sim-1 seed=20261027 events=369954 rows=797911	56b40a5	v1	NULL	NULL	NULL	NULL	1000	2026-12-26 09:38:48.483372	2026-12-26 09:41:23.944372
+uc2-exp2-j0-l1	A	bounded	sim-1 seed=20261027 events=369954 rows=797911	56b40a5	v1	NULL	NULL	NULL	NULL	NULL	2026-12-26 09:41:50.055601	2026-12-26 09:42:32.28676
+uc1-exp2-j0-l5	A	bounded	sim-1 seed=20261027 events=369954 rows=797911	56b40a5	v1	NULL	NULL	NULL	NULL	5000	2026-12-26 09:43:01.568821	2026-12-26 09:45:12.116489
+uc2-exp2-j0-l5	A	bounded	sim-1 seed=20261027 events=369954 rows=797911	56b40a5	v1	NULL	NULL	NULL	NULL	NULL	2026-12-26 09:45:34.747855	2026-12-26 09:46:11.562149
+uc1-exp2-j5-l1	A	bounded	sim-1 seed=20261027 events=369954 rows=797911	56b40a5	v1	NULL	NULL	NULL	NULL	1000	2026-12-26 09:46:38.089009	2026-12-26 09:48:31.227944
+uc2-exp2-j5-l1	A	bounded	sim-1 seed=20261027 events=369954 rows=797911	56b40a5	v1	NULL	NULL	NULL	NULL	NULL	2026-12-26 09:48:52.336759	2026-12-26 09:49:24.257143
+uc1-exp2-j5-l5	A	bounded	sim-1 seed=20261027 events=369954 rows=797911	56b40a5	v1	NULL	NULL	NULL	NULL	5000	2026-12-26 09:49:51.703083	2026-12-26 09:51:48.092203
+uc2-exp2-j5-l5	A	bounded	sim-1 seed=20261027 events=369954 rows=797911	56b40a5	v1	NULL	NULL	NULL	NULL	NULL	2026-12-26 09:52:07.941053	2026-12-26 09:52:42.668832
+uc4-train-v2-a	A	train	sim-1 seed=20261027 events=369954 rows=797911	fbfe9f0	v2	uc4_v2	eew_magnitude:v2	NULL	NULL	NULL	2026-12-26 09:57:40.312131	2026-12-26 09:58:43.455347
+uc1-bounded-v2-dev-day-a	A	bounded	sim-1 seed=20261027 events=369954 rows=797911	fbfe9f0	v2	NULL	NULL	NULL	NULL	1000	2026-12-26 09:59:06.597687	2026-12-26 10:01:14.66906
+uc4-bounded-v2-dev-day-a	A	bounded	sim-1 seed=20261027 events=369954 rows=797911	fbfe9f0	v2	uc4_v2	eew_magnitude:v2	NULL	NULL	1000	2026-12-26 10:01:23.401344	2026-12-26 10:21:20.35843
+uc4-live-v2-m71-a	A	live	sim-1 seed=20261027 events=369954 rows=797911	fbfe9f0	v2	uc4_v2	eew_magnitude:v2	NULL	NULL	1000	2026-12-26 10:21:31.014936	2026-12-26 10:23:31.103981
+uc1-exp5-par1	A	bounded	sim-1 seed=20261027 events=369954 rows=797911	fbfe9f0	v1	NULL	NULL	NULL	NULL	1000	2026-12-26 10:30:58.19191	2026-12-26 10:34:26.064567
+uc1-exp5-par2	A	bounded	sim-1 seed=20261027 events=369954 rows=797911	fbfe9f0	v1	NULL	NULL	NULL	NULL	1000	2026-12-26 10:34:51.785465	2026-12-26 10:36:55.236831
+uc1-exp5-par4	A	bounded	sim-1 seed=20261027 events=369954 rows=797911	fbfe9f0	v1	NULL	NULL	NULL	NULL	1000	2026-12-26 10:37:19.293592	2026-12-26 10:39:05.298066

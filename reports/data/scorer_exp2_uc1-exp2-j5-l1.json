@@ -1,0 +1,25 @@
+{
+ "run_id": "uc1-exp2-j5-l1",
+ "window": [
+  "2019-07-06T00:00:00Z",
+  "2019-07-07T00:00:00Z"
+ ],
+ "scorer_version": "1.0.0",
+ "uc1": {
+  "triggers": 185,
+  "picks": 5972,
+  "matched": 53,
+  "precision": 0.2864864864864865,
+  "recall": 0.008874748827863363,
+  "trigger_minus_pick_ms": {
+   "median": 83.0,
+   "p95": 1720.3999999999996
+  }
+ },
+ "station_health": {
+  "rows": 7200,
+  "duplicates": 0,
+  "chunks_too_late": 57122,
+  "gap_seconds": 101028.14999999797
+ }
+}

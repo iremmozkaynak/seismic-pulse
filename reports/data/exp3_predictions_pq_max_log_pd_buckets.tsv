@@ -1,0 +1,3 @@
+run_id	model_version	field_state	n_rows	avg_max_log_pd
+uc4-bounded-dev-day-a	v1	null	965	NULL
+uc4-bounded-v2-dev-day-a	v2	non_null	1063	-5.5324

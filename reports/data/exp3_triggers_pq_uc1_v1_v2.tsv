@@ -1,0 +1,5 @@
+run_id	rule_version	kind	n_rows	n_ids
+uc1-bounded-dev-day-a	v1	TRIGGER_OFF	5727	5727
+uc1-bounded-dev-day-a	v1	TRIGGER_ON	5727	5727
+uc1-bounded-v2-dev-day-a	v2	TRIGGER_OFF	6294	6294
+uc1-bounded-v2-dev-day-a	v2	TRIGGER_ON	6294	6294

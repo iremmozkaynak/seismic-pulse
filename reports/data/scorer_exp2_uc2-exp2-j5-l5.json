@@ -1,0 +1,20 @@
+{
+ "run_id": "uc2-exp2-j5-l5",
+ "window": [
+  "2019-07-06T00:00:00Z",
+  "2019-07-07T00:00:00Z"
+ ],
+ "scorer_version": "1.0.0",
+ "uc2": {
+  "candidates": 1857,
+  "discarded_share": 0.6230479267635972,
+  "matched_rate": 0.9,
+  "false_candidates_per_day": 70.0,
+  "catalog_recall_m2_5_within_100km": 0.2644694533762058,
+  "group_matches_agreeing_with_official": 0.9936507936507937,
+  "time_to_match_s": {
+   "median": 58200.17999999999,
+   "p95": 479720.60525
+  }
+ }
+}

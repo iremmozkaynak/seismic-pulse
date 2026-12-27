@@ -1,0 +1,3 @@
+run_id	n_rows	n_candidates	n_discarded_rows	n_pending_validation_rows
+uc4-live-speed1-m64-a	81	39	21	18
+uc4-live-speed1-m71-c	139	73	46	27
