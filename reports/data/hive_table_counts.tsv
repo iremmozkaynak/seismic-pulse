@@ -1,0 +1,17 @@
+table_name	n_rows
+candidates_avro	1124
+candidates_pq	28409
+experiment_runs	33
+late_chunks_avro	0
+late_chunks_pq	57122
+model_evaluations	663861
+model_labels	622386
+model_registry	3
+predictions_avro	49447
+predictions_pq	647747
+region_profiles_pq	694960
+station_health_avro	590
+station_health_pq	65410
+training_sets	4091742
+triggers_avro	900
+triggers_pq	93975

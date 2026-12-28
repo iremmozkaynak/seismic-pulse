@@ -225,13 +225,13 @@ def stage_exp4() -> None:
         "SELECT 'bounded' AS source, kind, COUNT(*) AS n_rows, COUNT(DISTINCT trigger_id) AS n_ids "
         "FROM triggers_pq WHERE run_id='uc1-bounded-m71-slice-a' GROUP BY kind "
         "UNION ALL SELECT 'live' AS source, kind, COUNT(*) AS n_rows, COUNT(DISTINCT trigger_id) AS n_ids "
-        "FROM triggers_avro WHERE run_id='uc1-live-ft-m71-a' GROUP BY kind ORDER BY kind, source;",
+        "FROM triggers_avro WHERE run_id='uc1-live-ft-m71-b' GROUP BY kind ORDER BY kind, source;",
         "exp4",
     )
     save(
         "exp4_uc1_live_bounded_diff",
         "WITH b AS (SELECT DISTINCT trigger_id FROM triggers_pq WHERE run_id='uc1-bounded-m71-slice-a'), "
-        "l AS (SELECT DISTINCT trigger_id FROM triggers_avro WHERE run_id='uc1-live-ft-m71-a') "
+        "l AS (SELECT DISTINCT trigger_id FROM triggers_avro WHERE run_id='uc1-live-ft-m71-b') "
         "SELECT SUM(CASE WHEN l.trigger_id IS NULL THEN 1 ELSE 0 END) AS missing_in_live, "
         "SUM(CASE WHEN b.trigger_id IS NULL THEN 1 ELSE 0 END) AS extra_in_live FROM b FULL OUTER JOIN l ON b.trigger_id=l.trigger_id;",
         "exp4",
@@ -241,7 +241,7 @@ def stage_exp4() -> None:
         "SELECT 'bounded' AS source, COUNT(*) AS n_rows, COUNT(DISTINCT candidate_id) AS n_candidates "
         "FROM candidates_pq WHERE run_id='uc2-bounded-m71-slice-a' "
         "UNION ALL SELECT 'live' AS source, COUNT(*) AS n_rows, COUNT(DISTINCT candidate_id) AS n_candidates "
-        "FROM candidates_avro WHERE run_id='uc2-live-ft-m71-a';",
+        "FROM candidates_avro WHERE run_id='uc2-live-ft-m71-c';",
         "exp4",
     )
     save(
@@ -249,7 +249,7 @@ def stage_exp4() -> None:
         "WITH allc AS (SELECT 'bounded' AS source, candidate_id, state, COALESCE(catalog_version, 0) AS cv "
         "FROM candidates_pq WHERE run_id='uc2-bounded-m71-slice-a' "
         "UNION ALL SELECT 'live' AS source, candidate_id, state, COALESCE(catalog_version, 0) AS cv "
-        "FROM candidates_avro WHERE run_id='uc2-live-ft-m71-a'), "
+        "FROM candidates_avro WHERE run_id='uc2-live-ft-m71-c'), "
         "ranked AS (SELECT source, candidate_id, state, ROW_NUMBER() OVER (PARTITION BY source, candidate_id "
         "ORDER BY CASE state WHEN 'PRELIMINARY' THEN 0 WHEN 'CONFIRMED' THEN 1 WHEN 'PENDING_VALIDATION' THEN 2 "
         "WHEN 'UNMATCHED' THEN 3 WHEN 'MATCHED' THEN 4 WHEN 'REVISED' THEN 5 WHEN 'DISCARDED' THEN 6 ELSE -1 END DESC, cv DESC) AS rn FROM allc) "
@@ -351,10 +351,30 @@ def stage_tables() -> None:
         "predictions_avro", "predictions_pq", "region_profiles_pq", "experiment_runs",
         "training_sets", "model_registry", "model_labels", "model_evaluations",
     ]
-    union = " UNION ALL ".join(
-        f"SELECT '{t}' AS table_name, COUNT(*) AS n_rows FROM {t}" for t in tables
+    # 16 union branches in one Tez job exceed the default counter limit
+    # (tez.counters.max=120 -> "Too many counters: 121 max=120"), so the counts
+    # run as four small queries and are merged under a single header row.
+    print("[tables] hive_table_counts", flush=True)
+    merged: list[str] = []
+    for i in range(0, len(tables), 4):
+        chunk = tables[i : i + 4]
+        union = " UNION ALL ".join(
+            f"SELECT '{t}' AS table_name, COUNT(*) AS n_rows FROM {t}" for t in chunk
+        )
+        rc, text = run_sql(
+            f"SELECT table_name, n_rows FROM ({union}) u ORDER BY table_name;"
+        )
+        lines = [ln for ln in text.splitlines() if ln.strip()]
+        if rc != 0:
+            print(f"  WARNING: hive_table_counts chunk {i // 4} exit={rc}", flush=True)
+        merged.extend(lines if i == 0 else lines[1:])
+    if merged:
+        merged = [merged[0]] + sorted(merged[1:])
+    joined = "\n".join(merged)
+    (OUT / "hive_table_counts.tsv").write_text(
+        joined + ("\n" if joined else ""), encoding="utf-8"
     )
-    save("hive_table_counts", f"SELECT * FROM ({union}) u ORDER BY table_name;", "tables")
+    print(joined[:4000], flush=True)
     save(
         "experiment_runs_duplicate_run_ids",
         "SELECT run_id, COUNT(*) AS n_rows FROM experiment_runs GROUP BY run_id HAVING COUNT(*) > 1;",

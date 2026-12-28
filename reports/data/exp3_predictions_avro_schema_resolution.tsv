@@ -1,4 +1,4 @@
 model_name	model_version	n_rows	n_max_log_pd_nonnull	mean_prediction
-eew_magnitude	v1	83	0	2.9896
+eew_magnitude	v1	122	0	3.0449
 eew_magnitude	v2	45	45	3.1253
-forecast_m3_7d	v1	24640	0	0.0133
+forecast_m3_7d	v1	49280	0	0.0133

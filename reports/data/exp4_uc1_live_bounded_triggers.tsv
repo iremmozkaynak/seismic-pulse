@@ -1,0 +1,5 @@
+source	kind	n_rows	n_ids
+bounded	TRIGGER_OFF	230	230
+live	TRIGGER_OFF	230	230
+bounded	TRIGGER_ON	230	230
+live	TRIGGER_ON	230	230

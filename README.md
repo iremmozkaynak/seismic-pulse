@@ -7,8 +7,11 @@ delayed-label join. Everything runs on the course Docker stack (Kafka 4.1 KRaft,
 3.4 HDFS, Hive 4.0.1) with PySpark 4.0.1 on the WSL2 host.
 
 The full report (design, acceptance checks, experiments, evidence, limitations) is in
-[`reports/report.md`](reports/report.md). Student names/numbers are kept as placeholders
-in the report and must be filled in before submission (`{{NAME_1}}`, `{{NUMBER_1}}`, …).
+[`reports/report.md`](reports/report.md) (PDF: `reports/report.pdf`); the presentation is
+[`reports/presentation.md`](reports/presentation.md) (PDF: `reports/presentation.pdf`),
+and the live demo procedure is [`reports/demo_runbook.md`](reports/demo_runbook.md).
+Student names/numbers are kept as placeholders in the report and presentation and must
+be filled in before submission (`{{NAME_1}}`, `{{NUMBER_1}}`, …).
 
 ## Repository layout
 
@@ -169,6 +172,9 @@ are described in Section 6 of the report.
 | `hive_evidence.py` | Hive evidence queries -> `reports/data/*.tsv` |
 | `export_all_contracts.sh`, `export_live_uc4.sh`, `reconcile_contracts.py` | exports for the official scorer and logical-key reconciliation |
 | `uc4_offsets_util.py` | Kafka offset snapshot helper |
+
+`scripts/demo/demo_live.sh` runs the live demo end to end (UC1 live triggers → UC2 live
+candidates → Hive queries); see `reports/demo_runbook.md`.
 
 Official scorer (course asset):
 

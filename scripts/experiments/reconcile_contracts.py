@@ -95,8 +95,38 @@ def read_parquet_tree(root: str, run_id: str) -> list[dict[str, Any]]:
     return rows
 
 
+def _hashable(value: Any) -> Any:
+    """Normalise a key field; lists/dicts (e.g. ``stations``) become canonical JSON."""
+    norm = _normalize(value)
+    if isinstance(norm, (list, dict)):
+        return json.dumps(norm, sort_keys=True, separators=(",", ":"))
+    return norm
+
+
 def logical_key(row: dict[str, Any], key_fields: Iterable[str]) -> tuple:
-    return tuple(_normalize(row.get(k)) for k in key_fields)
+    return tuple(_hashable(row.get(k)) for k in key_fields)
+
+
+def compare_value(field: str, value: Any) -> Any:
+    """Normalise a value column before comparison.
+
+    ``features`` is a map in Avro, which pyarrow reads as a dict, but a Spark map
+    written to Parquet is read as a list of ``[key, value]`` pairs; both are
+    converted to the same canonical dict here.
+    """
+    if field == "features":
+        if isinstance(value, dict):
+            return {str(k): _normalize(v) for k, v in sorted(value.items())}
+        if isinstance(value, (list, tuple)):
+            pairs = []
+            for item in value:
+                if isinstance(item, (list, tuple)) and len(item) == 2:
+                    pairs.append((str(item[0]), item[1]))
+                elif isinstance(item, dict) and "key" in item:
+                    pairs.append((str(item["key"]), item.get("value")))
+            if len(pairs) == len(value):
+                return {k: _normalize(v) for k, v in sorted(pairs)}
+    return _normalize(value)
 
 
 def compare_rows(
@@ -126,7 +156,7 @@ def compare_rows(
             continue
         for brow, lrow in zip(brows, lrows):
             for f in value_fields:
-                bv, lv = _normalize(brow.get(f)), _normalize(lrow.get(f))
+                bv, lv = compare_value(f, brow.get(f)), compare_value(f, lrow.get(f))
                 if bv != lv:
                     mismatches[f] += 1
                     if len(examples) < 5:
@@ -177,7 +207,7 @@ def main() -> None:
 
     # ---------------- UC1 triggers + station health
     b = read_parquet_tree(os.path.join(bounded, "triggers_avro"), "uc1-bounded-m71-slice-a")
-    l = read_avro_tree(os.path.join(live, "triggers_avro"), "uc1-live-ft-m71-a")
+    l = read_avro_tree(os.path.join(live, "triggers_avro"), "uc1-live-ft-m71-b")
     sec = compare_rows(
         b, l, key_fields=["trigger_id"],
         value_fields=["kind", "seed_id", "trigger_event_ms", "peak_ratio", "rule_version", "dt"],
@@ -188,7 +218,7 @@ def main() -> None:
     add("uc1_triggers_m71_slice", sec)
 
     b = read_parquet_tree(os.path.join(bounded, "station_health_avro"), "uc1-bounded-m71-slice-a")
-    l = read_avro_tree(os.path.join(live, "station_health_avro"), "uc1-live-ft-m71-a")
+    l = read_avro_tree(os.path.join(live, "station_health_avro"), "uc1-live-ft-m71-b")
     sec = compare_rows(
         b, l, key_fields=["seed_id", "minute_event_ms"],
         value_fields=["chunks", "duplicates", "chunks_too_late", "gap_seconds", "mean_delay_ms", "dt"],
@@ -198,7 +228,7 @@ def main() -> None:
 
     # ---------------- UC2 candidates
     b = read_parquet_tree(os.path.join(bounded, "candidates_avro"), "uc2-bounded-m71-slice-a")
-    l = read_avro_tree(os.path.join(live, "candidates_avro"), "uc2-live-ft-m71-a")
+    l = read_avro_tree(os.path.join(live, "candidates_avro"), "uc2-live-ft-m71-c")
     sec = compare_rows(
         b, l,
         key_fields=["candidate_id", "state", "first_trigger_event_ms", "stations",

@@ -61,7 +61,7 @@ SELECT model_name, model_version, COUNT(*) AS n_rows, COUNT(max_log_pd) AS n_non
 render hive_exp4_fault_tolerance.png \
   "Experiment 4 — kill/restart on the M7.1 hour: bounded reference vs live run (Hive counts)" \
   "SELECT 'bounded' AS source, kind, COUNT(*) AS n_rows, COUNT(DISTINCT trigger_id) AS n_ids FROM triggers_pq WHERE run_id='uc1-bounded-m71-slice-a' GROUP BY kind
-UNION ALL SELECT 'live', kind, COUNT(*), COUNT(DISTINCT trigger_id) FROM triggers_avro WHERE run_id='uc1-live-ft-m71-a' GROUP BY kind;
+UNION ALL SELECT 'live', kind, COUNT(*), COUNT(DISTINCT trigger_id) FROM triggers_avro WHERE run_id='uc1-live-ft-m71-b' GROUP BY kind;
 -- candidates (UC2, UC4), predictions (UC4), forecasts/profiles (UC3): bounded vs live counts + distinct logical keys" \
   "Logical keys: trigger_id; candidate_id/state; (entity_id, event_ms). Duplicates are reconciled by key in Section 8.4" \
   exp4_uc1_live_bounded_triggers.tsv exp4_uc1_live_bounded_diff.tsv exp4_uc2_live_bounded_candidates.tsv exp4_uc2_live_bounded_final_states.tsv exp4_uc4_live_bounded_predictions.tsv exp4_uc3_live_bounded_predictions.tsv exp4_uc3_live_bounded_profiles.tsv

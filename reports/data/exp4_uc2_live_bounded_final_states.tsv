@@ -1,0 +1,7 @@
+source	state	n_candidates
+bounded	DISCARDED	46
+bounded	REVISED	25
+bounded	UNMATCHED	2
+live	DISCARDED	46
+live	REVISED	25
+live	UNMATCHED	2
