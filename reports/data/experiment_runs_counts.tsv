@@ -1,5 +1,0 @@
-run_kind	n_rows	n_runs
-bounded	19	19
-live	10	10
-ml_join	1	1
-train	3	3

@@ -1,4 +1,0 @@
-run_id	model_name	model_version	n_rows	n_entities	n_alerts	mean_prediction	min_prediction	max_prediction
-uc4-bounded-dev-day-a	eew_magnitude	v1	965	965	17	2.8793	1.901	4.8336
-run_id	n_rows	n_candidates	n_discarded_candidates	n_candidates_with_catalog_hit
-uc4-bounded-dev-day-a	3522	1857	1157	0

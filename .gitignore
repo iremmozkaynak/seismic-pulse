@@ -34,3 +34,14 @@ checkpoints/
 # Course assets and downloaded archive
 course-assets-v1/
 course-assets-v1.zip
+
+# Reports and experiment outputs
+reports/
+experiments/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Spark checkpoints
+checkpoints/

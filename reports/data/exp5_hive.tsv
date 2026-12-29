@@ -1,8 +1,0 @@
-run_id	n_rows	n_ids	n_on	n_off
-uc1-exp5-par1	11454	11454	5727	5727
-uc1-exp5-par2	11454	11454	5727	5727
-uc1-exp5-par4	11454	11454	5727	5727
-run_id	run_kind	code_commit	replay_speed	start_time	end_time
-uc1-exp5-par1	bounded	fbfe9f0	NULL	2026-12-26 10:30:58.19191	2026-12-26 10:34:26.064567
-uc1-exp5-par2	bounded	fbfe9f0	NULL	2026-12-26 10:34:51.785465	2026-12-26 10:36:55.236831
-uc1-exp5-par4	bounded	fbfe9f0	NULL	2026-12-26 10:37:19.293592	2026-12-26 10:39:05.298066

@@ -1,4 +1,0 @@
-model_name	model_version	evaluation_reason	n_rows	n_runs	n_keys	avg_sq_error	avg_base_sq_error
-eew_magnitude	v1	label_arrived	672	3	672	0.366648	NULL
-eew_magnitude	v1	label_changed	709	3	647	0.334246	NULL
-forecast_m3_7d	v1	label_arrived	662480	3	420	0.013991	0.018869

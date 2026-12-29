@@ -1,5 +1,0 @@
-run_id	model_name	model_version	n_rows	n_entities	n_alerts	n_max_log_pd_nonnull	min_max_log_pd	max_max_log_pd	mean_prediction
-uc4-live-ft-m71-a	eew_magnitude	v1	39	39	9	0	NULL	NULL	3.1625
-uc4-live-speed1-m71-b	eew_magnitude	v1	20	20	1	0	NULL	NULL	2.4001
-uc4-live-speed1-m71-c	eew_magnitude	v1	39	39	9	0	NULL	NULL	3.1625
-uc4-live-v2-m71-a	eew_magnitude	v2	45	45	11	45	-7.1332	-2.3451	3.1253

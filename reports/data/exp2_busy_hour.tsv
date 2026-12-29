@@ -1,6 +1,0 @@
-run_id	n_candidates	n_discarded	n_unmatched	n_matched	n_distinct_matched_events
-uc2-bounded-dev-day-a	77	49	1	27	27
-uc2-exp2-j0-l1	77	50	1	26	26
-uc2-exp2-j0-l5	77	50	1	26	26
-uc2-exp2-j5-l1	7	7	0	0	0
-uc2-exp2-j5-l5	77	50	1	26	26

@@ -1,5 +1,0 @@
-run_id	n_rows	n_station_minutes	sum_duplicates	sum_too_late	sum_gap_seconds
-uc1-exp2-j0-l1	7200	7200	0	0	0.0
-uc1-exp2-j0-l5	7200	7200	0	0	0.0
-uc1-exp2-j5-l1	7200	7200	0	57122	101028.15
-uc1-exp2-j5-l5	7200	7200	0	0	0.0

@@ -1,9 +1,0 @@
-run_id	kind	n_rows	n_ids	n_seeds	max_peak_ratio
-uc1-exp2-j0-l1	TRIGGER_OFF	5727	5727	5	1.5
-uc1-exp2-j0-l1	TRIGGER_ON	5727	5727	5	27.4515
-uc1-exp2-j0-l5	TRIGGER_OFF	5727	5727	5	1.5
-uc1-exp2-j0-l5	TRIGGER_ON	5727	5727	5	27.4515
-uc1-exp2-j5-l1	TRIGGER_OFF	74	74	5	1.4994
-uc1-exp2-j5-l1	TRIGGER_ON	185	185	5	27.6286
-uc1-exp2-j5-l5	TRIGGER_OFF	5727	5727	5	1.5
-uc1-exp2-j5-l5	TRIGGER_ON	5727	5727	5	27.4515

@@ -1,8 +1,0 @@
-model_name	feature_version	split	n_rows	n_pending	mean_label
-eew_magnitude	uc4_v1	train	440	0	0.027273
-eew_magnitude	uc4_v1	validation	32	0	0.03125
-eew_magnitude	uc4_v2	train	438	0	0.027397
-eew_magnitude	uc4_v2	validation	32	0	0.03125
-forecast_m3_7d	uc3_v1	test	204400	0	0.020377
-forecast_m3_7d	uc3_v1	train	3682000	0	0.015784
-forecast_m3_7d	uc3_v1	validation	204400	0	0.01157

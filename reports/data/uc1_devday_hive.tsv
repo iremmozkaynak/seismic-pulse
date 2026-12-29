@@ -1,5 +1,0 @@
-run_id	kind	n_rows	n_ids	n_seeds	max_peak_ratio
-uc1-bounded-dev-day-a	TRIGGER_OFF	5727	5727	5	1.5
-uc1-bounded-dev-day-a	TRIGGER_ON	5727	5727	5	27.4515
-run_id	n_rows	n_station_minutes	sum_duplicates	sum_too_late	sum_gap_seconds
-uc1-bounded-dev-day-a	7200	7200	0	0	0.0

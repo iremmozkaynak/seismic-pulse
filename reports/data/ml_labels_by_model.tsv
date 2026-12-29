@@ -1,4 +1,0 @@
-model_name	label_status	label_source	n_rows	n_keys
-eew_magnitude	MATURE	catalog_feed	1346	648
-forecast_m3_7d	MATURE	catalog_feed_final	613200	613200
-forecast_m3_7d	PENDING_LABEL	catalog_feed_final	7840	7840
