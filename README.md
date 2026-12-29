@@ -6,13 +6,6 @@ early magnitude estimation and alert latency (UC4), and a shared ML platform wit
 delayed-label join. Everything runs on the course Docker stack (Kafka 4.1 KRaft, Hadoop
 3.4 HDFS, Hive 4.0.1) with PySpark 4.0.1 on the WSL2 host.
 
-The full report (design, acceptance checks, experiments, evidence, limitations) is in
-[`reports/report.md`](reports/report.md) (PDF: `reports/report.pdf`); the presentation is
-[`reports/presentation.md`](reports/presentation.md) (PDF: `reports/presentation.pdf`),
-and the live demo procedure is [`reports/demo_runbook.md`](reports/demo_runbook.md).
-Student names/numbers are kept as placeholders in the report and presentation and must
-be filled in before submission (`{{NAME_1}}`, `{{NUMBER_1}}`, …).
-
 ## Repository layout
 
 ```text
@@ -31,9 +24,8 @@ configs/
   avro/        contract Avro schemas + predictions_avro_v2 + late_chunks_avro
   hive/        seismic_pulse_tables.hql (16 external tables), v2_migration.hql
 docker/        docker-compose.override.yml (DataNode/metastore ports, fixed NameNode dir)
-scripts/       experiment runners/utilities, make_uc3_figures.py, helper scripts
+scripts/       experiment runners/utilities, make_uc3_figures.py, demo/demo_live.sh
 tests/         pure-Python and streaming tests
-reports/       report.md, data/ (scorer JSONs, Hive TSVs, CSV evidence), figures/
 ```
 
 `course-assets-v1/` (provided producers, scorer, fixtures, data, seismohelpers) is
@@ -77,8 +69,7 @@ docker exec docker-hiveserver2-1 /opt/hive/bin/beeline \
   -e "MSCK REPAIR TABLE predictions_avro; MSCK REPAIR TABLE predictions_pq; ..."
 ```
 
-Table locations and partitions are listed in `configs/hive/seismic_pulse_tables.hql` and
-in Section 5.2 of the report.
+Table locations and partitions are listed in `configs/hive/seismic_pulse_tables.hql`.
 
 ## Running
 
@@ -155,11 +146,11 @@ Parquet (`snappy`) under `/seismic/bounded/<table>/`; partitions are `rule_versi
 ```
 
 Model JSON format and the single scoring function `seismic_pulse.ml.model.score_model`
-are described in Section 6 of the report.
+are implemented in `src/seismic_pulse/ml/model.py`.
 
 ## Experiments and evidence
 
-`scripts/experiments/` contains the wrappers that produced the numbers in the report:
+`scripts/experiments/` contains the experiment wrappers:
 
 | Script | Purpose |
 |---|---|
@@ -169,12 +160,12 @@ are described in Section 6 of the report.
 | `run_exp4_uc1.sh`, `run_exp4_uc2.sh`, `run_exp4_uc3.sh`, `run_exp4_uc4.sh` | kill/restart fault-tolerance runs on the `.ft` topics |
 | `run_exp5_parallelism.sh` | UC1 bounded dev day at `local[1]`, `local[2]`, `local[4]` |
 | `exp5_measure.py` | HDFS bytes, query timing, file sizes, parallelism results |
-| `hive_evidence.py` | Hive evidence queries -> `reports/data/*.tsv` |
+| `hive_evidence.py` | Hive evidence queries |
 | `export_all_contracts.sh`, `export_live_uc4.sh`, `reconcile_contracts.py` | exports for the official scorer and logical-key reconciliation |
 | `uc4_offsets_util.py` | Kafka offset snapshot helper |
 
 `scripts/demo/demo_live.sh` runs the live demo end to end (UC1 live triggers → UC2 live
-candidates → Hive queries); see `reports/demo_runbook.md`.
+candidates → Hive queries).
 
 Official scorer (course asset):
 
@@ -183,9 +174,6 @@ Official scorer (course asset):
   --assets course-assets-v1/data --run-id <run_id> --uc 1,2,3,4 \
   --start <ISO> --end <ISO>
 ```
-
-Scorer outputs, Hive TSV evidence, worksheets and figures are stored under
-`reports/data/` and `reports/figures/`.
 
 ## Tests
 
@@ -204,5 +192,4 @@ PYTHONPATH=src .venv/bin/python -m pytest tests/test_uc1_streaming_job.py \
 This deployment is **Dev tier only** (5 stations, dev day 2019-07-06, UC3 2017–2020
 history, UC4 2010–2018 training windows, and the two fixed speed-1 hours). The full tier
 (40 stations × 14 days, ~4.8 billion samples) does not fit on the 7.5 GB WSL2 laptop and
-was not replayed; see Section 9 of the report for all limitations, the HDFS/container
-incident, at-least-once sink semantics, and the model caveats.
+was not replayed.
